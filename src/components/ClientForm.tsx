@@ -1,0 +1,465 @@
+import { useState } from "react"
+import { format, parse, isValid } from "date-fns"
+import { Save, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Separator } from "@/components/ui/separator"
+import { Switch } from "@/components/ui/switch"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { useFinanceStore } from "@/store/financeStore"
+import { COMPANIES, PREFIXES, RELATION_TYPES, type Company, type Client } from "@/types/finance"
+import { calcTotalPayable, formatCurrency, formatAsDateInput } from "@/lib/calculations"
+
+interface ClientFormProps {
+  editClient?: Client
+  onSuccess?: () => void
+  onCancel?: () => void
+}
+
+export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps) {
+  const { addClient, editClient: updateClient, setActiveView } = useFinanceStore()
+
+  const [company, setCompany] = useState<Company>(
+    editClient?.company ?? "Gandhar Investment"
+  )
+  const [prefix, setPrefix] = useState(editClient?.prefix ?? "")
+  const [clientName, setClientName] = useState(editClient?.client_name ?? "")
+  const [relationType, setRelationType] = useState(editClient?.relation_type ?? "")
+  const [relationName, setRelationName] = useState(editClient?.relation_name ?? "")
+  const [rcEndorsed, setRcEndorsed] = useState(editClient?.rc_endorsed ?? false)
+  const [agreementCode, setAgreementCode] = useState(editClient?.agreement_code ?? "")
+  const [vehicleNo, setVehicleNo] = useState(editClient?.vehicle_no ?? "")
+  const [agreementDateStr, setAgreementDateStr] = useState(
+    editClient ? format(new Date(editClient.agreement_date), "dd/MM/yyyy") : ""
+  )
+  const [mobileNumber, setMobileNumber] = useState(editClient?.mobile_number ?? "")
+  const [address, setAddress] = useState(editClient?.address ?? "")
+  const [loanAmount, setLoanAmount] = useState(
+    editClient?.loan_amount
+      ? new Intl.NumberFormat("en-IN").format(editClient.loan_amount)
+      : ""
+  )
+  const [interestRate, setInterestRate] = useState(
+    editClient?.interest_rate?.toString() ?? ""
+  )
+  const [installmentAmount, setInstallmentAmount] = useState(
+    editClient?.installment_amount
+      ? new Intl.NumberFormat("en-IN").format(editClient.installment_amount)
+      : ""
+  )
+  const [numInstallments, setNumInstallments] = useState(
+    editClient?.num_installments?.toString() ?? ""
+  )
+  const [saving, setSaving] = useState(false)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+
+  const instAmt = parseFloat(installmentAmount.replace(/,/g, "")) || 0
+  const numInst = parseInt(numInstallments) || 0
+  const loanAmt = parseFloat(loanAmount.replace(/,/g, "")) || 0
+  const intRate = parseFloat(interestRate) || 0
+  const totalPayable = calcTotalPayable(instAmt, numInst)
+  
+  const monthlyInterestAmt = (loanAmt * intRate / 100)
+  const advanceInterest = monthlyInterestAmt * numInst
+
+  const validate = () => {
+    const errs: Record<string, string> = {}
+    if (!clientName.trim()) errs.clientName = "Client name is required"
+    if (!agreementCode.trim()) errs.agreementCode = "Agreement code is required"
+    if (!vehicleNo.trim()) errs.vehicleNo = "Vehicle number is required"
+    if (!agreementDateStr.trim()) {
+      errs.agreementDate = "Agreement date is required"
+    } else {
+      const parsed = parse(agreementDateStr, "dd/MM/yyyy", new Date())
+      if (!isValid(parsed)) errs.agreementDate = "Invalid date (DD/MM/YYYY)"
+    }
+    if (!installmentAmount || instAmt <= 0)
+      errs.installmentAmount = "Valid installment amount required"
+    if (!numInstallments || numInst < 2)
+      errs.numInstallments = "Minimum 2 installments required"
+    return errs
+  }
+
+  const handleSubmit = async () => {
+    const errs = validate()
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs)
+      return
+    }
+
+    setSaving(true)
+    try {
+      const values = {
+        company,
+        prefix,
+        client_name: clientName.trim(),
+        relation_type: relationType,
+        relation_name: relationName.trim(),
+        rc_endorsed: rcEndorsed,
+        agreement_code: agreementCode.trim(),
+        vehicle_no: vehicleNo.trim(),
+        agreement_date: format(parse(agreementDateStr, "dd/MM/yyyy", new Date()), "yyyy-MM-dd"),
+        installment_amount: instAmt,
+        num_installments: numInst,
+        mobile_number: mobileNumber.trim(),
+        address: address.trim(),
+        loan_amount: loanAmt,
+        interest_rate: intRate,
+      }
+
+      if (editClient) {
+        await updateClient(editClient.id, values)
+      } else {
+        await addClient(values)
+      }
+
+      onSuccess?.()
+      if (!editClient) setActiveView("clients")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="p-6 max-w-2xl mx-auto">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold tracking-tight">
+          {editClient ? "Edit Client" : "New Client"}
+        </h1>
+        <p className="text-muted-foreground text-sm mt-1">
+          {editClient
+            ? "Update agreement details"
+            : "Register a new loan agreement"}
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Company & Agreement</CardTitle>
+            <CardDescription>Basic agreement information</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="company">Company</Label>
+              <Select value={company} onValueChange={(v) => setCompany(v as Company)}>
+                <SelectTrigger id="company">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {COMPANIES.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="agreementCode">
+                Agreement Code{" "}
+                {errors.agreementCode && (
+                  <span className="text-destructive text-xs">
+                    — {errors.agreementCode}
+                  </span>
+                )}
+              </Label>
+              <Input
+                id="agreementCode"
+                value={agreementCode}
+                onChange={(e) => setAgreementCode(e.target.value)}
+                placeholder="e.g. GI/2024/001"
+                aria-invalid={!!errors.agreementCode}
+              />
+            </div>
+
+            <div className="grid gap-2">
+              <Label>
+                Agreement Date{" "}
+                {errors.agreementDate && (
+                  <span className="text-destructive text-xs">
+                    — {errors.agreementDate}
+                  </span>
+                )}
+              </Label>
+              <Input
+                id="agreementDate"
+                value={agreementDateStr}
+                onChange={(e) => setAgreementDateStr(formatAsDateInput(e.target.value))}
+                placeholder="DD/MM/YYYY"
+                aria-invalid={!!errors.agreementDate}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Client Details</CardTitle>
+            <CardDescription>Borrower information</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            {/* Prefix + Client Name row */}
+            <div className="grid gap-2">
+              <Label htmlFor="clientName">
+                Client Name{" "}
+                {errors.clientName && (
+                  <span className="text-destructive text-xs">
+                    — {errors.clientName}
+                  </span>
+                )}
+              </Label>
+              <div className="flex gap-2">
+                <Select value={prefix || "__none"} onValueChange={(v) => setPrefix(v === "__none" ? "" : v)}>
+                  <SelectTrigger className="w-28 shrink-0" id="prefix">
+                    <SelectValue placeholder="Prefix" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PREFIXES.map((p) => (
+                      <SelectItem key={p || "__none"} value={p || "__none"}>
+                        {p || "None"}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Input
+                  id="clientName"
+                  value={clientName}
+                  onChange={(e) => setClientName(e.target.value)}
+                  placeholder="Full name of borrower"
+                  aria-invalid={!!errors.clientName}
+                  className="flex-1"
+                />
+              </div>
+            </div>
+
+            {/* Relation type + Relation name row */}
+            <div className="grid gap-2">
+              <Label>Relation (S/O, D/O, W/O, C/O)</Label>
+              <div className="flex gap-2">
+                <Select value={relationType || "__none"} onValueChange={(v) => setRelationType(v === "__none" ? "" : v)}>
+                  <SelectTrigger className="w-28 shrink-0" id="relationType">
+                    <SelectValue placeholder="Type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {RELATION_TYPES.map((r) => (
+                      <SelectItem key={r || "__none"} value={r || "__none"}>
+                        {r || "None"}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Input
+                  id="relationName"
+                  value={relationName}
+                  onChange={(e) => setRelationName(e.target.value)}
+                  placeholder="Father/Husband/Guardian name"
+                  className="flex-1"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="mobileNumber">Mobile Number</Label>
+              <Input
+                id="mobileNumber"
+                value={mobileNumber}
+                onChange={(e) => setMobileNumber(e.target.value)}
+                placeholder="e.g. 9876543210"
+              />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="address">Address</Label>
+              <Input
+                id="address"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Full address"
+              />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="vehicleNo">
+                Vehicle No{" "}
+                {errors.vehicleNo && (
+                  <span className="text-destructive text-xs">
+                    — {errors.vehicleNo}
+                  </span>
+                )}
+              </Label>
+              <Input
+                id="vehicleNo"
+                value={vehicleNo}
+                onChange={(e) => setVehicleNo(e.target.value.toUpperCase())}
+                placeholder="e.g. MH12AB1234"
+                aria-invalid={!!errors.vehicleNo}
+              />
+            </div>
+
+            <div className="flex items-center justify-between rounded-md border p-3">
+              <div>
+                <Label htmlFor="rcEndorsed" className="text-sm font-medium">
+                  RC Endorsed
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Registration certificate endorsed
+                </p>
+              </div>
+              <Switch
+                id="rcEndorsed"
+                checked={rcEndorsed}
+                onCheckedChange={setRcEndorsed}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Loan & Installment Setup</CardTitle>
+            <CardDescription>
+              Due date is fixed to the 28th of every month
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="loanAmount">Issued Loan Amount (₹)</Label>
+                <Input
+                  id="loanAmount"
+                  type="text"
+                  value={loanAmount}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, "");
+                    setLoanAmount(val ? new Intl.NumberFormat("en-IN").format(Number(val)) : "");
+                  }}
+                  placeholder="0"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="interestRate">Interest Rate (%)</Label>
+                <Input
+                  id="interestRate"
+                  type="number"
+                  step="0.01"
+                  value={interestRate}
+                  onChange={(e) => setInterestRate(e.target.value)}
+                  placeholder="0.00"
+                />
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="installmentAmount">
+                  Installment Amount (₹){" "}
+                  {errors.installmentAmount && (
+                    <span className="text-destructive text-xs block">
+                      {errors.installmentAmount}
+                    </span>
+                  )}
+                </Label>
+                <Input
+                  id="installmentAmount"
+                  type="text"
+                  value={installmentAmount}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, "");
+                    setInstallmentAmount(val ? new Intl.NumberFormat("en-IN").format(Number(val)) : "");
+                  }}
+                  placeholder="0"
+                  aria-invalid={!!errors.installmentAmount}
+                />
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="numInstallments">
+                  No. of Installments{" "}
+                  {errors.numInstallments && (
+                    <span className="text-destructive text-xs block">
+                      {errors.numInstallments}
+                    </span>
+                  )}
+                </Label>
+                <Input
+                  id="numInstallments"
+                  type="number"
+                  value={numInstallments}
+                  onChange={(e) => setNumInstallments(e.target.value)}
+                  placeholder="12"
+                  min={2}
+                  aria-invalid={!!errors.numInstallments}
+                />
+              </div>
+            </div>
+
+            {loanAmt > 0 && (
+              <div className="rounded-md bg-muted/50 p-3 grid gap-1 mt-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Principal Amount</span>
+                  <span>{formatCurrency(loanAmt)}</span>
+                </div>
+                {intRate > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Interest ({intRate}%)</span>
+                    <span>{formatCurrency(monthlyInterestAmt)}</span>
+                  </div>
+                )}
+                {intRate > 0 && numInst > 0 && (
+                  <>
+                    <Separator className="my-1" />
+                    <div className="flex justify-between text-sm font-semibold">
+                      <span className="text-muted-foreground">Advance Interest</span>
+                      <span>{formatCurrency(advanceInterest)}</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {instAmt > 0 && numInst >= 2 && (
+              <div className="rounded-md bg-muted p-3 grid gap-1">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">
+                    Total ({numInst} × ₹{instAmt.toLocaleString("en-IN")})
+                  </span>
+                  <span>{formatCurrency(instAmt * numInst)}</span>
+                </div>
+                <Separator className="my-1" />
+                <div className="flex justify-between text-sm font-semibold">
+                  <span className="text-muted-foreground">
+                    Net Payable (from Installments)
+                  </span>
+                  <span>{formatCurrency(totalPayable)}</span>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="flex gap-3 justify-end">
+          {onCancel && (
+            <Button variant="outline" onClick={onCancel} disabled={saving}>
+              <X className="mr-2 size-4" />
+              Cancel
+            </Button>
+          )}
+          <Button onClick={handleSubmit} disabled={saving}>
+            <Save className="mr-2 size-4" />
+            {saving ? "Saving..." : editClient ? "Update Client" : "Add Client"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}

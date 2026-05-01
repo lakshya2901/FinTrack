@@ -1,0 +1,758 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+
+/*
+  ============================================================
+  THEME CONFIGURATION
+  ============================================================
+
+  Theme: neutral (default)
+  Mode:  light (:root) / dark (.dark)
+
+  To switch to dark mode by default, change the ThemeProvider
+  defaultTheme prop in src/main.tsx:
+    <ThemeProvider defaultTheme="dark">
+
+  To change theme colors, replace the OKLCH values below.
+  Visit https://ui.shadcn.com/themes to generate theme CSS.
+
+  To change the base color palette (e.g. stone, zinc, gray),
+  re-initialize with the shadcn CLI:
+    npx shadcn@latest init -t vite --preset nova -y -f
+    npx shadcn@latest init -t vite --preset vega -y -f
+
+  Available presets: nova, vega, maia, lyra, mira
+  Available base colors: neutral, stone, zinc, gray, mauve,
+                         olive, mist, taupe
+
+  CLI non-interactive theme change:
+    npx shadcn@latest init -t vite -d -y -f
+  ============================================================
+*/
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.269 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.371 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.439 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* ============================================================
+   PRINT STYLES â€” A4 Statement Layout
+   ============================================================
+   - Designed for A4 paper (210mm Ã— 297mm)
+   - Shows company name header, client details, full schedule
+   - All installments visible (paid and unpaid)
+   - Hides interactive elements (buttons, inputs, sidebar)
+   ============================================================ */
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0; /* Removes browser default headers (title, url, date) */
+  }
+
+  /* === Global resets for print === */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html, body {
+    width: auto !important;
+    max-width: none !important;
+    background: white !important;
+    color: black !important;
+    font-size: 12px !important;
+    line-height: 1.5 !important;
+    margin: 0 !important;
+    padding: 15mm !important; /* Inset printable area securely */
+    box-sizing: border-box !important;
+  }
+
+  /* Ensure root container doesn't overflow or add its own padding/margins */
+  #root,
+  .p-6,
+  [data-sidebar-wrapper],
+  .peer\/sidebar-wrapper,
+  .group\/sidebar-wrapper,
+  [data-sidebar-inset],
+  main,
+  .flex-1 {
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    transform: none !important;
+    left: 0 !important;
+    display: block !important;
+  }
+
+  /* Force all text to black on white in dark mode */
+  .dark,
+  .dark * {
+    background-color: white !important;
+    color: black !important;
+    border-color: #999 !important;
+  }
+
+  /* === Hide everything not needed on paper === */
+  .print\:hidden,
+  button,
+  [data-sidebar],
+  nav,
+  aside,
+  header,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Keep the print-header visible */
+  .print-header {
+    display: block !important;
+    color: black !important;
+    background: white !important;
+    margin-bottom: 20px !important;
+    width: 100% !important;
+  }
+
+  .print-header .grid {
+    display: grid !important;
+  }
+
+  /* === Print header â€” Company name + client details === */
+  .hidden.print\:block {
+    display: block !important;
+  }
+
+  .hidden.print\:table-row {
+    display: table-row !important;
+  }
+
+  /* === Table === */
+  .print-table {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto !important;
+    font-size: 12px !important;
+    margin-top: 16px !important;
+    border: 1px solid #777 !important; /* Force outer border */
+    table-layout: auto !important;
+  }
+
+  .print-table th,
+  .print-table td {
+    border: 1px solid #555 !important;
+    padding: 6px 8px !important;
+    text-align: left !important;
+    font-size: 13px !important;
+    white-space: normal !important; /* allow wrapping to save width */
+    background: white !important;
+    color: black !important;
+  }
+
+  .print-table th.border-none {
+    border: none !important;
+    padding: 0 !important;
+  }
+
+  .print-table th {
+    background-color: #f0f0f0 !important;
+    font-weight: bold !important;
+    font-size: 13px !important;
+    text-transform: uppercase !important;
+    padding: 8px !important;
+  }
+
+  /* Tame the date columns */
+  .print-table th:nth-child(3), /* Remittance Date */
+  .print-table td:nth-child(3),
+  .print-table th:nth-child(5), /* Recv Date (was 6, now 5) */
+  .print-table td:nth-child(5) {
+    width: 65px !important;
+    text-align: center !important;
+  }
+
+  .print-table th:nth-child(1),
+  .print-table td:nth-child(1),
+  .print-table th:nth-child(7), /* Days (was 8, now 7) */
+  .print-table td:nth-child(7) {
+    text-align: center !important;
+  }
+
+  /* Right-align amounts */
+  .print-table th:nth-child(2), /* Install Amt */
+  .print-table td:nth-child(2),
+  .print-table th:nth-child(4), /* Recv Amt (was 5, now 4) */
+  .print-table td:nth-child(4),
+  .print-table th:nth-child(6), /* Balance (was 7, now 6) */
+  .print-table td:nth-child(6),
+  .print-table th:nth-child(8), /* Afc Recv (was 9, now 8) */
+  .print-table td:nth-child(8) {
+    text-align: right !important;
+  }
+
+  /* Header repeats on each page */
+  .print-table thead {
+    display: table-header-group !important;
+  }
+
+  .print-table tr {
+    page-break-inside: avoid !important;
+  }
+
+  /* Alternating row colors for better readability */
+  .print-table tbody tr:nth-child(even) td {
+    background-color: #fafafa !important;
+  }
+
+  /* Remove colored backgrounds from rows on print */
+  .print-table tr[class*="bg-"] {
+    background: white !important;
+  }
+
+  /* Make badges readable */
+  .print-table [data-slot="badge"] {
+    border: none !important;
+    padding: 0 !important;
+    font-size: 10px !important;
+    background: transparent !important;
+  }
+
+  /* === Settlement summary === */
+  .print-settlement {
+    page-break-inside: avoid !important;
+    margin-top: 24px !important;
+    padding: 16px 0 !important;
+    border-top: 2px solid black !important;
+    background: white !important;
+  }
+
+  .print-settlement * {
+    color: black !important;
+    background: white !important;
+  }
+
+  .print-settlement .grid {
+    display: grid !important;
+    grid-template-columns: repeat(5, 1fr) !important;
+    gap: 16px !important;
+  }
+
+  .print-settlement .text-lg,
+  .print-settlement .text-xl {
+    font-size: 15px !important;
+    font-weight: 700 !important;
+  }
+
+  .print-settlement .text-xs {
+    font-size: 11px !important;
+  }
+
+  /* === Overflow handling for print === */
+  .overflow-auto,
+  .overflow-hidden,
+  .overflow-scroll {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  /* Make the main container flow naturally */
+  .flex.flex-col.h-full {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  /* === Hide all currency formatting colors on print === */
+  .text-destructive,
+  .text-emerald-600,
+  .text-emerald-400,
+  .text-amber-600,
+  .text-amber-400 {
+    color: black !important;
+  }
+
+  /* === Borders === */
+  .border-b,
+  .border-t,
+  .border-border {
+    border-color: #999 !important;
+  }
+
+  /* Font mono uses sans in print for elegance */
+  .font-mono {
+    font-family: inherit !important;
+  }
+}
+
+/* Final print polish. This block intentionally sits after the legacy print rules. */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #111 !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 11.5px !important;
+    line-height: 1.35 !important;
+  }
+
+  #root,
+  [data-sidebar-wrapper],
+  .peer\/sidebar-wrapper,
+  .group\/sidebar-wrapper,
+  [data-sidebar-inset],
+  main,
+  .flex-1 {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: block !important;
+    overflow: visible !important;
+  }
+
+  .hidden.print\:block {
+    display: block !important;
+  }
+
+  .hidden.print\:inline {
+    display: inline !important;
+  }
+
+  .hidden.print\:table-row {
+    display: table-row !important;
+  }
+
+  .print-document-header {
+    display: block !important;
+    margin: 0 0 8px !important;
+    padding: 0 0 8px !important;
+    border-bottom: 2px solid #111 !important;
+    color: #111 !important;
+    background: #fff !important;
+  }
+
+  .print-doc-title {
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+    padding-bottom: 8px !important;
+    margin-bottom: 8px !important;
+    border-bottom: 1.5px solid #111 !important;
+  }
+
+  .print-doc-kicker {
+    margin: 0 0 3px !important;
+    color: #555 !important;
+    font-size: 9px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+  }
+
+  .print-doc-title h1 {
+    margin: 0 !important;
+    color: #111 !important;
+    font-size: 22px !important;
+    line-height: 1 !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+  }
+
+  .print-doc-meta {
+    min-width: 44mm !important;
+    display: grid !important;
+    gap: 4px !important;
+    text-align: right !important;
+  }
+
+  .print-doc-meta span,
+  .print-field span {
+    display: block !important;
+    margin: 0 !important;
+    color: #555 !important;
+    font-size: 9px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+  }
+
+  .print-doc-meta strong {
+    display: block !important;
+    color: #111 !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+  }
+
+  .print-details-grid {
+    display: grid !important;
+    grid-template-columns: 1.3fr 1fr 1fr !important;
+    margin-bottom: 8px !important;
+    border: 1px solid #111 !important;
+    background: #fff !important;
+  }
+
+  .print-detail-panel {
+    padding: 7px 8px !important;
+    border-right: 1px solid #111 !important;
+    break-inside: avoid !important;
+  }
+
+  .print-detail-panel:last-child {
+    border-right: 0 !important;
+  }
+
+  .print-detail-panel h2 {
+    margin: 0 0 5px !important;
+    padding-bottom: 3px !important;
+    border-bottom: 1px solid #bbb !important;
+    color: #111 !important;
+    font-size: 11.5px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+  }
+
+  .print-field {
+    display: grid !important;
+    grid-template-columns: 24mm minmax(0, 1fr) !important;
+    gap: 5px !important;
+    margin-top: 5px !important;
+    color: #111 !important;
+    font-size: 11px !important;
+  }
+
+  .print-field strong {
+    min-width: 0 !important;
+    color: #111 !important;
+    font-weight: 650 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+
+  .print-field-stack {
+    display: block !important;
+  }
+
+  .print-field-stack strong {
+    display: block !important;
+    margin-top: 2px !important;
+    line-height: 1.3 !important;
+  }
+
+  .print-table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    margin-top: 8px !important;
+    border: 1px solid #111 !important;
+    font-size: 11.5px !important;
+  }
+
+  .print-table thead {
+    display: table-header-group !important;
+  }
+
+  .print-table th,
+  .print-table td {
+    border: 1px solid #777 !important;
+    padding: 4px 5px !important;
+    background: #fff !important;
+    color: #111 !important;
+    font-size: 30.5px !important;
+    line-height: 1.25 !important;
+    vertical-align: middle !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  .print-table th {
+    background: #e9ecef !important;
+    color: #111 !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0 !important;
+  }
+
+  .print-table tbody td.print-data-cell,
+  .print-table tbody td.print-data-cell * {
+    font-size: 14px !important;
+
+  }
+
+  .print-table thead .print-document-header-cell {
+    width: auto !important;
+    padding: 0 0 8px !important;
+    border: 0 !important;
+    background: #fff !important;
+    text-align: left !important;
+    text-transform: none !important;
+  }
+
+  .print-table thead .print-document-header-cell .print-document-header {
+    margin: 0 !important;
+  }
+
+  .print-table th:nth-child(1),
+  .print-table td:nth-child(1) {
+    width: 8% !important;
+    text-align: center !important;
+  }
+
+  .print-table th:nth-child(2),
+  .print-table td:nth-child(2),
+  .print-table th:nth-child(4),
+  .print-table td:nth-child(4),
+  .print-table th:nth-child(6),
+  .print-table td:nth-child(6),
+  .print-table th:nth-child(8),
+  .print-table td:nth-child(8) {
+    text-align: right !important;
+  }
+
+  .print-table th:nth-child(3),
+  .print-table td:nth-child(3),
+  .print-table th:nth-child(5),
+  .print-table td:nth-child(5) {
+    width: 13% !important;
+    text-align: center !important;
+  }
+
+  .print-table th:nth-child(7),
+  .print-table td:nth-child(7) {
+    width: 8% !important;
+    text-align: center !important;
+  }
+
+  .print-table tbody tr:nth-child(even) td {
+    background: #fafafa !important;
+  }
+
+  .print-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-settlement {
+    margin-top: 10px !important;
+    padding: 8px 0 0 !important;
+    border-top: 2px solid #111 !important;
+    background: #fff !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-settlement-heading {
+    display: flex !important;
+    align-items: baseline !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+    margin-bottom: 6px !important;
+  }
+
+  .print-settlement-heading h3 {
+    margin: 0 !important;
+    font-size: 12px !important;
+    letter-spacing: 0.06em !important;
+  }
+
+  .print-settlement-heading span {
+    color: #555 !important;
+    font-size: 9px !important;
+    font-weight: 700 !important;
+  }
+
+  .print-settlement .print-settlement-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 0 !important;
+    border: 1px solid #111 !important;
+  }
+
+  .print-settlement .print-settlement-grid > div {
+    padding: 9px 10px !important;
+    border-right: 1px solid #111 !important;
+    background: #fff !important;
+  }
+
+  .print-settlement .print-settlement-grid > div:nth-child(3n) {
+    border-right: 0 !important;
+  }
+
+  .print-settlement .print-settlement-grid > .print-settlement-closing-cell {
+    border-right: 1px solid #111 !important;
+    box-shadow: inset -1px 0 0 #111 !important;
+  }
+
+  .print-settlement .print-settlement-grid > div:nth-child(-n + 3) {
+    border-bottom: 1px solid #111 !important;
+  }
+
+  .print-settlement .print-settlement-total {
+    background: #f2f2f2 !important;
+  }
+
+  .print-settlement .text-xs {
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+    color: #555 !important;
+  }
+
+  .print-settlement .text-lg,
+  .print-settlement .text-xl {
+    margin-top: 2px !important;
+    color: #111 !important;
+    font-size: 16px !important;
+    line-height: 1.15 !important;
+    font-weight: 800 !important;
+    word-break: break-word !important;
+  }
+
+  .print-settlement .text-xl {
+    font-size: 18px !important;
+  }
+
+  .print-settlement .mt-6 {
+    margin-top: 8px !important;
+  }
+
+  button,
+  .print\:hidden,
+  [data-sidebar],
+  nav,
+  aside,
+  header {
+    display: none !important;
+  }
+}

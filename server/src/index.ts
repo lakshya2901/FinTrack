@@ -1,0 +1,66 @@
+import express from "express";
+import cors from "cors";
+import dotenv from "dotenv";
+import { checkDatabaseConnection, closeDatabasePool } from "./config/database.js";
+import { errorHandler } from "./middleware/errorHandler.js";
+import clientRoutes from "./routes/clients.js";
+import paymentRoutes from "./routes/payments.js";
+
+dotenv.config();
+
+const app = express();
+const PORT = parseInt(process.env.PORT ?? "3001", 10);
+
+// ─── Middleware ──────────────────────────────────────────────
+app.use(
+  cors({
+    origin: ["http://localhost:5173", "http://localhost:5174", "http://localhost:4173"],
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    allowedHeaders: ["Content-Type"],
+  })
+);
+app.use(express.json({ limit: "1mb" }));
+
+// ─── Routes ─────────────────────────────────────────────────
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+app.use("/api/clients", clientRoutes);
+app.use("/api/payments", paymentRoutes);
+
+// Payment routes that are nested under clients
+// e.g., GET /api/clients/:clientId/payments
+app.use("/api", paymentRoutes);
+
+// ─── Error Handler (must be last) ───────────────────────────
+app.use(errorHandler);
+
+// ─── Start Server ───────────────────────────────────────────
+async function start() {
+  await checkDatabaseConnection();
+
+  app.listen(PORT, () => {
+    console.log(`\n🚀 FinTrack API server running on http://localhost:${PORT}`);
+    console.log(`   Health check: http://localhost:${PORT}/api/health`);
+    console.log(`   Clients API:  http://localhost:${PORT}/api/clients`);
+    console.log(`   Payments API: http://localhost:${PORT}/api/payments\n`);
+  });
+}
+
+// Graceful shutdown
+process.on("SIGINT", async () => {
+  console.log("\nShutting down...");
+  await closeDatabasePool();
+  process.exit(0);
+});
+
+process.on("SIGTERM", async () => {
+  await closeDatabasePool();
+  process.exit(0);
+});
+
+start().catch((err) => {
+  console.error("Failed to start server:", err);
+  process.exit(1);
+});
