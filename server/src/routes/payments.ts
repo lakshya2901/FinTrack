@@ -3,6 +3,8 @@ import {
   getPaymentsByClientId,
   getAllPayments,
   createPayment,
+  createPaymentsBulk,
+  replacePaymentsForClient,
   updatePayment,
   deletePayment,
 } from "../services/paymentService.js";
@@ -13,6 +15,10 @@ import {
 import { validate } from "../middleware/errorHandler.js";
 
 const router = Router();
+
+function routeParam(value: string | string[]): string {
+  return Array.isArray(value) ? value[0] : value;
+}
 
 // GET /api/payments — all payments (for dashboard)
 router.get("/", async (_req: Request, res: Response, next: NextFunction) => {
@@ -29,7 +35,7 @@ router.get(
   "/clients/:clientId/payments",
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const payments = await getPaymentsByClientId(req.params.clientId);
+      const payments = await getPaymentsByClientId(routeParam(req.params.clientId));
       res.json(payments);
     } catch (err) {
       next(err);
@@ -43,8 +49,47 @@ router.post(
   validate(createPaymentSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const payment = await createPayment(req.params.clientId, req.body);
+      const payment = await createPayment(routeParam(req.params.clientId), req.body);
       res.status(201).json(payment);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// POST /api/clients/:clientId/payments/bulk
+router.post(
+  "/clients/:clientId/payments/bulk",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = createPaymentSchema.array().safeParse(req.body.payments);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Payments must be an array" });
+        return;
+      }
+      const results = await createPaymentsBulk(routeParam(req.params.clientId), parsed.data);
+      res.status(201).json(results);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// PUT /api/clients/:clientId/payments/replace
+router.put(
+  "/clients/:clientId/payments/replace",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = createPaymentSchema.array().safeParse(req.body.payments);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Payments must be an array" });
+        return;
+      }
+      const results = await replacePaymentsForClient(
+        routeParam(req.params.clientId),
+        parsed.data
+      );
+      res.json(results);
     } catch (err) {
       next(err);
     }
@@ -57,7 +102,7 @@ router.put(
   validate(updatePaymentSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const payment = await updatePayment(req.params.id, req.body);
+      const payment = await updatePayment(routeParam(req.params.id), req.body);
       if (!payment) {
         res.status(404).json({ error: "Payment not found" });
         return;
@@ -74,7 +119,7 @@ router.delete(
   "/:id",
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const deleted = await deletePayment(req.params.id);
+      const deleted = await deletePayment(routeParam(req.params.id));
       if (!deleted) {
         res.status(404).json({ error: "Payment not found" });
         return;

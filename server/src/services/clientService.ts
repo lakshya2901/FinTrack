@@ -12,6 +12,7 @@ export interface Client {
   agreement_code: string;
   vehicle_no: string;
   agreement_date: string;
+  installment_starts_from_agreement_date: boolean;
   installment_amount: number;
   num_installments: number;
   prefix: string;
@@ -26,7 +27,8 @@ export interface Client {
 }
 
 const SELECT_FIELDS = `id, company, client_name, rc_endorsed, agreement_code, vehicle_no,
-            agreement_date::text, installment_amount::float, num_installments,
+            agreement_date::text, COALESCE(installment_starts_from_agreement_date, false) as installment_starts_from_agreement_date,
+            installment_amount::float, num_installments,
             COALESCE(prefix, '') as prefix, COALESCE(relation_type, '') as relation_type,
             COALESCE(relation_name, '') as relation_name,
             COALESCE(mobile_number, '') as mobile_number, COALESCE(address, '') as address,
@@ -55,8 +57,9 @@ export async function createClient(data: CreateClientInput): Promise<Client> {
   const { rows } = await pool.query(
     `INSERT INTO clients (company, client_name, rc_endorsed, agreement_code,
                           vehicle_no, agreement_date, installment_amount, num_installments,
-                          prefix, relation_type, relation_name, mobile_number, address, loan_amount, interest_rate)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                          prefix, relation_type, relation_name, mobile_number, address, loan_amount, interest_rate,
+                          installment_starts_from_agreement_date)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
      RETURNING ${SELECT_FIELDS}`,
     [
       data.company,
@@ -74,6 +77,7 @@ export async function createClient(data: CreateClientInput): Promise<Client> {
       data.address ?? "",
       data.loan_amount ?? 0,
       data.interest_rate ?? 0,
+      data.installment_starts_from_agreement_date ?? false,
     ]
   );
   return rows[0];

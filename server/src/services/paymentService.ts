@@ -89,3 +89,70 @@ export async function deletePayment(id: string): Promise<boolean> {
   );
   return (rowCount ?? 0) > 0;
 }
+
+/**
+ * Create multiple payments in a single transaction.
+ */
+export async function createPaymentsBulk(
+  clientId: string,
+  payments: CreatePaymentInput[]
+): Promise<Payment[]> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const results: Payment[] = [];
+    
+    for (const p of payments) {
+      const { rows } = await client.query(
+        `INSERT INTO payments (client_id, installment_no, received_amount, received_date)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, client_id, installment_no, received_amount::float,
+                   received_date::text, created_at, updated_at`,
+        [clientId, p.installment_no, p.received_amount, p.received_date]
+      );
+      results.push(rows[0]);
+    }
+    
+    await client.query("COMMIT");
+    return results;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Replace all payments for a client in a single transaction.
+ */
+export async function replacePaymentsForClient(
+  clientId: string,
+  payments: CreatePaymentInput[]
+): Promise<Payment[]> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("DELETE FROM payments WHERE client_id = $1", [clientId]);
+
+    const results: Payment[] = [];
+    for (const p of payments) {
+      const { rows } = await client.query(
+        `INSERT INTO payments (client_id, installment_no, received_amount, received_date)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, client_id, installment_no, received_amount::float,
+                   received_date::text, created_at, updated_at`,
+        [clientId, p.installment_no, p.received_amount, p.received_date]
+      );
+      results.push(rows[0]);
+    }
+
+    await client.query("COMMIT");
+    return results;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}

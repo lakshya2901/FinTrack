@@ -35,6 +35,7 @@ import {
 import { parse, parseISO, isValid, format } from "date-fns"
 import { PaymentForm } from "@/components/PaymentForm"
 import { ClientForm } from "@/components/ClientForm"
+import { TallyImport } from "@/components/TallyImport"
 import { getClientDisplayName } from "@/types/finance"
 import type { InstallmentRow } from "@/types/finance"
 import { useDebounce } from "@/hooks/use-debounce"
@@ -146,7 +147,7 @@ export function InstallmentTable() {
   const totalPenalty = schedule.reduce((s, r) => s + r.afc_recv, 0)
   const displayName = getClientDisplayName(client)
   const companyName = client.company
-  const advanceInterest = (client.loan_amount * client.interest_rate / 100) * client.num_installments
+  const totalInterest = (client.loan_amount * client.interest_rate / 100) * client.num_installments
   const settlementAmount = Math.max(0, totalPending) + totalPenalty
 
   const openPaymentModal = (instNo: number) => {
@@ -187,6 +188,7 @@ export function InstallmentTable() {
         </div>
 
         <div className="flex gap-2">
+          <TallyImport client={client} />
           <Button
             variant="outline"
             size="sm"
@@ -490,8 +492,8 @@ export function InstallmentTable() {
             </div>
 
             <div>
-              <div className="text-xs text-muted-foreground mb-1 print:text-black">Advance Interest</div>
-              <div className="text-lg font-bold print:text-base text-amber-600 print:text-black">{formatCurrency(advanceInterest)}</div>
+              <div className="text-xs text-muted-foreground mb-1 print:text-black">Total Interest</div>
+              <div className="text-lg font-bold print:text-base text-amber-600 print:text-black">{formatCurrency(totalInterest)}</div>
             </div>
 
             <div className="print-settlement-closing-cell">

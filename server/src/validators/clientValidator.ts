@@ -25,6 +25,7 @@ export const createClientSchema = z.object({
   agreement_date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD format"),
+  installment_starts_from_agreement_date: z.boolean().default(false),
   installment_amount: z
     .number()
     .positive("Installment amount must be positive")

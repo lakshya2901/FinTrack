@@ -14,6 +14,10 @@ import { validate } from "../middleware/errorHandler.js";
 
 const router = Router();
 
+function routeParam(value: string | string[]): string {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 // GET /api/clients
 router.get("/", async (_req: Request, res: Response, next: NextFunction) => {
   try {
@@ -27,7 +31,7 @@ router.get("/", async (_req: Request, res: Response, next: NextFunction) => {
 // GET /api/clients/:id
 router.get("/:id", async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const client = await getClientById(req.params.id);
+    const client = await getClientById(routeParam(req.params.id));
     if (!client) {
       res.status(404).json({ error: "Client not found" });
       return;
@@ -58,7 +62,7 @@ router.put(
   validate(updateClientSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const client = await updateClient(req.params.id, req.body);
+      const client = await updateClient(routeParam(req.params.id), req.body);
       if (!client) {
         res.status(404).json({ error: "Client not found" });
         return;
@@ -75,7 +79,7 @@ router.delete(
   "/:id",
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const deleted = await deleteClient(req.params.id);
+      const deleted = await deleteClient(routeParam(req.params.id));
       if (!deleted) {
         res.status(404).json({ error: "Client not found" });
         return;

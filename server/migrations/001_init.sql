@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS clients (
   agreement_code text NOT NULL DEFAULT '',
   vehicle_no text NOT NULL DEFAULT '',
   agreement_date date NOT NULL,
+  installment_starts_from_agreement_date boolean NOT NULL DEFAULT false,
   installment_amount numeric(12, 2) NOT NULL DEFAULT 0,
   num_installments integer NOT NULL DEFAULT 1,
   created_at timestamptz DEFAULT now(),

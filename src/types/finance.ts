@@ -16,6 +16,7 @@ export interface Client {
   agreement_code: string
   vehicle_no: string
   agreement_date: string // ISO date string YYYY-MM-DD
+  installment_starts_from_agreement_date: boolean
   installment_amount: number
   num_installments: number
   prefix: string
@@ -52,7 +53,7 @@ export interface InstallmentRow {
   interest_payable: number
   payment_id: string | null
   is_partial: boolean
-  is_advance?: boolean // True if this is the advance deduction (installment #1)
+  is_advance?: boolean
 }
 
 export interface ClientFormValues {
@@ -62,6 +63,7 @@ export interface ClientFormValues {
   agreement_code: string
   vehicle_no: string
   agreement_date: string
+  installment_starts_from_agreement_date: boolean
   installment_amount: number
   num_installments: number
   prefix: string

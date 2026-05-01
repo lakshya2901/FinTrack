@@ -82,6 +82,26 @@ export async function deletePayment(id: string): Promise<void> {
   await apiFetch<void>(`/payments/${id}`, { method: "DELETE" })
 }
 
+export async function createPaymentsBulk(
+  clientId: string,
+  payments: PaymentFormValues[]
+): Promise<Payment[]> {
+  return apiFetch<Payment[]>(`/clients/${clientId}/payments/bulk`, {
+    method: "POST",
+    body: JSON.stringify({ payments }),
+  })
+}
+
+export async function replacePaymentsForClient(
+  clientId: string,
+  payments: PaymentFormValues[]
+): Promise<Payment[]> {
+  return apiFetch<Payment[]>(`/clients/${clientId}/payments/replace`, {
+    method: "PUT",
+    body: JSON.stringify({ payments }),
+  })
+}
+
 export async function fetchAllPayments(): Promise<Payment[]> {
   return apiFetch<Payment[]>("/payments")
 }

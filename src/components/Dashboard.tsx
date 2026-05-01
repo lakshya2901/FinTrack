@@ -1,5 +1,12 @@
 import { useMemo, memo } from "react"
-import { TrendingUp, TrendingDown, Users, TriangleAlert as AlertTriangle, Banknote, Clock } from "lucide-react"
+import {
+  TrendingUp,
+  TrendingDown,
+  TriangleAlert as AlertTriangle,
+  Banknote,
+  Clock,
+  WalletCards,
+} from "lucide-react"
 import {
   BarChart,
   Bar,
@@ -12,6 +19,7 @@ import {
   Pie,
   Cell,
 } from "recharts"
+import { format } from "date-fns"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { useFinanceStore } from "@/store/financeStore"
@@ -19,7 +27,24 @@ import {
   generateSchedule,
   calcTotalPayable,
   formatCurrency,
+  formatDate,
 } from "@/lib/calculations"
+import { getClientDisplayName } from "@/types/finance"
+import type { Client } from "@/types/finance"
+
+interface CollectionItem {
+  id: string
+  installmentNo: number
+  name: string
+  code: string
+  vehicleNo: string
+  company: Client["company"]
+  remittanceDate: string
+  amount: number
+  received: number
+  pending: number
+  isPartial: boolean
+}
 
 const StatCard = memo(function StatCard({
   title,
@@ -59,6 +84,88 @@ const StatCard = memo(function StatCard({
   )
 })
 
+function CollectionList({
+  title,
+  description,
+  items,
+  emptyText,
+}: {
+  title: string
+  description: string
+  items: CollectionItem[]
+  emptyText: string
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {items.length === 0 ? (
+          <p className="text-muted-foreground text-sm py-8 text-center">
+            {emptyText}
+          </p>
+        ) : (
+          <div className="divide-y divide-border">
+            {items.map((item) => (
+              <div
+                key={`${item.id}-${item.installmentNo}`}
+                className="py-3 first:pt-0 last:pb-0"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold truncate">{item.name}</p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      Inst #{item.installmentNo} | {item.code} | {item.vehicleNo}
+                    </p>
+                  </div>
+                  <Badge
+                    variant={item.company === "Gandhar Investment" ? "default" : "secondary"}
+                    className="text-[10px] shrink-0"
+                  >
+                    {item.company === "Gandhar Investment" ? "Gandhar" : "Mahalaxmi"}
+                  </Badge>
+                </div>
+
+                <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+                  <div>
+                    <p className="text-muted-foreground">Due</p>
+                    <p className="font-medium">{formatCurrency(item.amount)}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Paid</p>
+                    <p className="font-medium text-emerald-600 dark:text-emerald-400">
+                      {formatCurrency(item.received)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Take</p>
+                    <p className="font-bold text-destructive">
+                      {formatCurrency(item.pending)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-2 flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">
+                    {formatDate(item.remittanceDate)}
+                  </span>
+                  {item.isPartial && (
+                    <Badge variant="outline" className="h-5 text-[10px]">
+                      Partial paid
+                    </Badge>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 export function Dashboard() {
   const { clients, payments } = useFinanceStore()
 
@@ -68,21 +175,62 @@ export function Dashboard() {
     let totalPenalty = 0
     let overdueCount = 0
 
+    const today = format(new Date(), "yyyy-MM-dd")
+    const dueToday = new Map<string, CollectionItem>()
+    const needToCollect = new Map<string, CollectionItem>()
+
     for (const client of clients) {
       const clientPayments = payments[client.id] ?? []
-      const schedule = generateSchedule(client, clientPayments)
+      const schedule = generateSchedule(client, clientPayments, today)
       const expected = calcTotalPayable(
         client.installment_amount,
         client.num_installments
       )
       totalExpected += expected
+      totalReceived += clientPayments.reduce((sum, payment) => sum + payment.received_amount, 0)
+
+      const installments = new Map<number, CollectionItem>()
 
       for (const row of schedule) {
-        totalReceived += row.received_amount
         totalPenalty += row.afc_recv
-        if (row.days_delay > 0) overdueCount++
+        if (row.days_delay > 0 && row.received_amount === 0) overdueCount++
+
+        const current = installments.get(row.installment_no) ?? {
+          id: client.id,
+          installmentNo: row.installment_no,
+          name: getClientDisplayName(client),
+          code: client.agreement_code,
+          vehicleNo: client.vehicle_no,
+          company: client.company,
+          remittanceDate: row.remittance_date,
+          amount: row.installment_amount,
+          received: 0,
+          pending: row.installment_amount,
+          isPartial: false,
+        }
+
+        current.received += row.received_amount
+        current.pending = Math.max(0, current.amount - current.received)
+        current.isPartial = current.received > 0 && current.pending > 0
+        installments.set(row.installment_no, current)
+      }
+
+      for (const item of installments.values()) {
+        if (item.pending <= 0) continue
+
+        const key = `${item.id}-${item.installmentNo}`
+        if (item.remittanceDate === today) dueToday.set(key, item)
+        if (item.remittanceDate <= today) needToCollect.set(key, item)
       }
     }
+
+    const dueTodayItems = [...dueToday.values()].sort(
+      (a, b) => b.pending - a.pending
+    )
+    const needToCollectItems = [...needToCollect.values()].sort((a, b) => {
+      const byDate = a.remittanceDate.localeCompare(b.remittanceDate)
+      return byDate || b.pending - a.pending
+    })
 
     return {
       totalExpected,
@@ -91,6 +239,10 @@ export function Dashboard() {
       totalClients: clients.length,
       overdueCount,
       totalPenalty,
+      dueTodayItems,
+      dueTodayAmount: dueTodayItems.reduce((sum, item) => sum + item.pending, 0),
+      needToCollectItems,
+      needToCollectAmount: needToCollectItems.reduce((sum, item) => sum + item.pending, 0),
     }
   }, [clients, payments])
 
@@ -155,7 +307,6 @@ export function Dashboard() {
         </p>
       </div>
 
-      {/* Stats Grid */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <div className="xl:col-span-2">
           <StatCard
@@ -185,38 +336,53 @@ export function Dashboard() {
         </div>
         <div className="xl:col-span-2">
           <StatCard
-            title="Total Clients"
-            value={String(summary.totalClients)}
-            icon={Users}
-            description="Active agreements"
-          />
-        </div>
-        <div className="xl:col-span-2">
-          <StatCard
-            title="Overdue Payments"
-            value={String(summary.overdueCount)}
+            title="Due Today"
+            value={formatCurrency(summary.dueTodayAmount)}
             icon={Clock}
-            variant="destructive"
-            description="Delayed installments"
+            variant="warning"
+            description={`${summary.dueTodayItems.length} installments need collection today`}
           />
         </div>
         <div className="xl:col-span-2">
           <StatCard
-            title="Total Penalty (Afc)"
+            title="Need To Collect"
+            value={formatCurrency(summary.needToCollectAmount)}
+            icon={WalletCards}
+            variant="destructive"
+            description={`${summary.needToCollectItems.length} unpaid or partial installments`}
+          />
+        </div>
+        <div className="xl:col-span-2">
+          <StatCard
+            title="Total AFC"
             value={formatCurrency(summary.totalPenalty)}
             icon={AlertTriangle}
             variant="warning"
-            description="0.1% × delay × amount"
+            description={`${summary.overdueCount} unpaid overdue rows`}
           />
         </div>
       </div>
 
-      {/* Charts Row */}
+      <div className="grid gap-4 xl:grid-cols-2">
+        <CollectionList
+          title="Due Today"
+          description="Clients whose installment date is today"
+          items={summary.dueTodayItems}
+          emptyText="No installments due today."
+        />
+        <CollectionList
+          title="Need To Collect"
+          description="Due or overdue installments with balance remaining"
+          items={summary.needToCollectItems.slice(0, 12)}
+          emptyText="No pending collections right now."
+        />
+      </div>
+
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Company Comparison</CardTitle>
-            <CardDescription>Expected vs Received by company</CardDescription>
+            <CardDescription>Expected vs received by company</CardDescription>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={220}>
@@ -234,8 +400,8 @@ export function Dashboard() {
                   tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
                   tickFormatter={(v) =>
                     v >= 100000
-                      ? `₹${(v / 100000).toFixed(1)}L`
-                      : `₹${(v / 1000).toFixed(0)}K`
+                      ? `Rs ${(v / 100000).toFixed(1)}L`
+                      : `Rs ${(v / 1000).toFixed(0)}K`
                   }
                 />
                 <Tooltip
@@ -320,7 +486,6 @@ export function Dashboard() {
         </Card>
       </div>
 
-      {/* Recent Clients */}
       <Card>
         <CardHeader>
           <CardTitle>Recent Clients</CardTitle>
@@ -359,7 +524,7 @@ export function Dashboard() {
                           {client.client_name}
                         </p>
                         <p className="text-xs text-muted-foreground truncate">
-                          {client.agreement_code} · {client.vehicle_no}
+                          {client.agreement_code} | {client.vehicle_no}
                         </p>
                       </div>
                     </div>

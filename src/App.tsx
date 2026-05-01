@@ -67,11 +67,12 @@ function BreadcrumbTitle() {
 }
 
 export function App() {
-  const { loadClients, activeView } = useFinanceStore()
+  const { loadClients, loadAllPayments, activeView } = useFinanceStore()
 
   useEffect(() => {
     loadClients()
-  }, [loadClients])
+    loadAllPayments()
+  }, [loadClients, loadAllPayments])
 
   const renderView = () => {
     switch (activeView) {

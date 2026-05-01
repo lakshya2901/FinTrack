@@ -6,7 +6,10 @@ import {
   updateClient,
   deleteClient,
   fetchPayments,
+  fetchAllPayments,
   createPayment,
+  createPaymentsBulk,
+  replacePaymentsForClient,
   updatePayment,
   deletePayment,
 } from "@/lib/data"
@@ -30,10 +33,13 @@ interface FinanceState {
   // Actions
   loadClients: () => Promise<void>
   loadPayments: (clientId: string) => Promise<void>
+  loadAllPayments: () => Promise<void>
   addClient: (values: ClientFormValues) => Promise<Client>
   editClient: (id: string, values: Partial<ClientFormValues>) => Promise<void>
   removeClient: (id: string) => Promise<void>
   addPayment: (clientId: string, values: PaymentFormValues) => Promise<void>
+  addPaymentsBulk: (clientId: string, payments: PaymentFormValues[]) => Promise<void>
+  replacePaymentsFromImport: (clientId: string, payments: PaymentFormValues[], fileName: string) => Promise<void>
   editPayment: (id: string, clientId: string, values: Partial<PaymentFormValues>) => Promise<void>
   removePayment: (id: string, clientId: string) => Promise<void>
   selectClient: (id: string | null) => void
@@ -75,6 +81,26 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       const payments = await fetchPayments(clientId)
       set((s) => ({
         payments: { ...s.payments, [clientId]: payments },
+        loading: false,
+      }))
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      set({ error: msg, loading: false })
+      toast.error("Failed to load payments", { description: msg })
+    }
+  },
+
+  loadAllPayments: async () => {
+    set({ loading: true, error: null })
+    try {
+      const allPayments = await fetchAllPayments()
+      const grouped = allPayments.reduce<Record<string, Payment[]>>((acc, payment) => {
+        acc[payment.client_id] = [...(acc[payment.client_id] ?? []), payment]
+        return acc
+      }, {})
+
+      set((s) => ({
+        payments: { ...s.payments, ...grouped },
         loading: false,
       }))
     } catch (e) {
@@ -148,6 +174,50 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       toast.error("Failed to record payment", { description: msg })
+      throw e
+    }
+  },
+
+  addPaymentsBulk: async (clientId, payments) => {
+    set({ loading: true })
+    try {
+      const newPayments = await createPaymentsBulk(clientId, payments)
+      set((s) => ({
+        payments: {
+          ...s.payments,
+          [clientId]: [...(s.payments[clientId] ?? []), ...newPayments],
+        },
+        loading: false
+      }))
+      toast.success("Bulk payments imported", {
+        description: `${newPayments.length} entries added successfully`
+      })
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      set({ loading: false })
+      toast.error("Failed to import payments", { description: msg })
+      throw e
+    }
+  },
+
+  replacePaymentsFromImport: async (clientId, payments, fileName) => {
+    set({ loading: true })
+    try {
+      const newPayments = await replacePaymentsForClient(clientId, payments)
+      set((s) => ({
+        payments: {
+          ...s.payments,
+          [clientId]: newPayments,
+        },
+        loading: false,
+      }))
+      toast.success("Tally import replaced ledger payments", {
+        description: `${newPayments.length} entries imported from ${fileName}`,
+      })
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      set({ loading: false })
+      toast.error("Failed to replace payments", { description: msg })
       throw e
     }
   },

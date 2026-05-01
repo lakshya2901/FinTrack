@@ -20,13 +20,22 @@ export function formatAsDateInput(value: string): string {
   return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4, 8)}`
 }
 
+function getInstallmentMonthOffset(installmentNo: number, startsFromAgreementDate = false): number {
+  return startsFromAgreementDate ? installmentNo - 1 : installmentNo
+}
+
 /**
- * Returns the due date (28th) for installment N.
- * Installment 1 starts from the month of agreement_date.
+ * Returns the due date for installment N.
+ * Most ledgers use the fixed 28th schedule; selected clients can start from the exact agreement date.
  */
-export function getDueDate(agreementDate: string, installmentNo: number): Date {
+export function getDueDate(
+  agreementDate: string,
+  installmentNo: number,
+  startsFromAgreementDate = false
+): Date {
   const base = parseISO(agreementDate)
-  const month = addMonths(base, installmentNo - 1)
+  const month = addMonths(base, getInstallmentMonthOffset(installmentNo, startsFromAgreementDate))
+  if (startsFromAgreementDate) return month
   return setDate(month, DUE_DAY)
 }
 
@@ -35,10 +44,11 @@ export function getDueDate(agreementDate: string, installmentNo: number): Date {
  */
 export function getRemittanceDate(
   agreementDate: string,
-  installmentNo: number
+  installmentNo: number,
+  startsFromAgreementDate = false
 ): Date {
   const base = parseISO(agreementDate)
-  return addMonths(base, installmentNo - 1)
+  return addMonths(base, getInstallmentMonthOffset(installmentNo, startsFromAgreementDate))
 }
 
 /**
@@ -129,7 +139,12 @@ export function generateSchedule(
   payments: Payment[],
   settlementDate: string = new Date().toISOString().split('T')[0]
 ): InstallmentRow[] {
-  const { agreement_date, installment_amount, num_installments } = client
+  const {
+    agreement_date,
+    installment_amount,
+    num_installments,
+    installment_starts_from_agreement_date,
+  } = client
 
   // Total payable calculation
   const totalPayable = calcTotalPayable(installment_amount, num_installments)
@@ -159,8 +174,16 @@ export function generateSchedule(
 
   // Generate EXACT num_installments rows
   for (let i = 1; i <= num_installments; i++) {
-    const dueDate = getDueDate(agreement_date, i)
-    const remittanceDate = getRemittanceDate(agreement_date, i)
+    const dueDate = getDueDate(
+      agreement_date,
+      i,
+      installment_starts_from_agreement_date
+    )
+    const remittanceDate = getRemittanceDate(
+      agreement_date,
+      i,
+      installment_starts_from_agreement_date
+    )
     const instPayments = paymentsByInst.get(i) ?? []
 
     // How much is needed for this installment

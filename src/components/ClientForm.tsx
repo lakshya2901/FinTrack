@@ -35,6 +35,9 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
   const [relationType, setRelationType] = useState(editClient?.relation_type ?? "")
   const [relationName, setRelationName] = useState(editClient?.relation_name ?? "")
   const [rcEndorsed, setRcEndorsed] = useState(editClient?.rc_endorsed ?? false)
+  const [installmentStartsFromAgreementDate, setInstallmentStartsFromAgreementDate] = useState(
+    editClient?.installment_starts_from_agreement_date ?? false
+  )
   const [agreementCode, setAgreementCode] = useState(editClient?.agreement_code ?? "")
   const [vehicleNo, setVehicleNo] = useState(editClient?.vehicle_no ?? "")
   const [agreementDateStr, setAgreementDateStr] = useState(
@@ -68,7 +71,7 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
   const totalPayable = calcTotalPayable(instAmt, numInst)
   
   const monthlyInterestAmt = (loanAmt * intRate / 100)
-  const advanceInterest = monthlyInterestAmt * numInst
+  const totalInterest = monthlyInterestAmt * numInst
 
   const validate = () => {
     const errs: Record<string, string> = {}
@@ -107,6 +110,7 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
         agreement_code: agreementCode.trim(),
         vehicle_no: vehicleNo.trim(),
         agreement_date: format(parse(agreementDateStr, "dd/MM/yyyy", new Date()), "yyyy-MM-dd"),
+        installment_starts_from_agreement_date: installmentStartsFromAgreementDate,
         installment_amount: instAmt,
         num_installments: numInst,
         mobile_number: mobileNumber.trim(),
@@ -197,6 +201,22 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
                 onChange={(e) => setAgreementDateStr(formatAsDateInput(e.target.value))}
                 placeholder="DD/MM/YYYY"
                 aria-invalid={!!errors.agreementDate}
+              />
+            </div>
+
+            <div className="flex items-center justify-between rounded-md border p-3">
+              <div>
+                <Label htmlFor="installmentStartDate" className="text-sm font-medium">
+                  Start installments from agreement date
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  First installment uses the agreement date, then monthly dates after it
+                </p>
+              </div>
+              <Switch
+                id="installmentStartDate"
+                checked={installmentStartsFromAgreementDate}
+                onCheckedChange={setInstallmentStartsFromAgreementDate}
               />
             </div>
           </CardContent>
@@ -328,7 +348,7 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
           <CardHeader>
             <CardTitle className="text-base">Loan & Installment Setup</CardTitle>
             <CardDescription>
-              Due date is fixed to the 28th of every month
+              Installments can follow the standard schedule or start from the agreement date
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
@@ -419,8 +439,8 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
                   <>
                     <Separator className="my-1" />
                     <div className="flex justify-between text-sm font-semibold">
-                      <span className="text-muted-foreground">Advance Interest</span>
-                      <span>{formatCurrency(advanceInterest)}</span>
+                      <span className="text-muted-foreground">Total Interest</span>
+                      <span>{formatCurrency(totalInterest)}</span>
                     </div>
                   </>
                 )}
