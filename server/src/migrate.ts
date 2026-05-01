@@ -22,7 +22,8 @@ async function migrate() {
       "001_init.sql",
       "002_add_prefix_relation.sql",
       "003_add_client_details.sql",
-      "004_add_installment_start_option.sql"
+      "004_add_installment_start_option.sql",
+      "005_add_early_settlement_settings.sql"
     ];
 
     for (const file of migrationFiles) {

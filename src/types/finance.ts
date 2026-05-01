@@ -26,6 +26,9 @@ export interface Client {
   address: string
   loan_amount: number
   interest_rate: number
+  early_settlement_enabled: boolean
+  early_settlement_interest_installments: number
+  principal_installment_amount: number
   created_at?: string
   updated_at?: string
 }
@@ -56,6 +59,18 @@ export interface InstallmentRow {
   is_advance?: boolean
 }
 
+export interface EarlySettlementSummary {
+  due_installments_amount: number
+  upcoming_full_interest_amount: number
+  future_principal_amount: number
+  afc_due: number
+  total: number
+  due_installments_count: number
+  upcoming_full_interest_count: number
+  future_principal_count: number
+  principal_installment_amount: number
+}
+
 export interface ClientFormValues {
   company: Company
   client_name: string
@@ -73,6 +88,9 @@ export interface ClientFormValues {
   address: string
   loan_amount: number
   interest_rate: number
+  early_settlement_enabled: boolean
+  early_settlement_interest_installments: number
+  principal_installment_amount: number
 }
 
 export interface PaymentFormValues {

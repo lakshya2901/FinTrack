@@ -51,6 +51,9 @@ CREATE TABLE IF NOT EXISTS clients (
   installment_starts_from_agreement_date boolean NOT NULL DEFAULT false,
   installment_amount numeric(12, 2) NOT NULL DEFAULT 0,
   num_installments integer NOT NULL DEFAULT 1,
+  early_settlement_enabled boolean NOT NULL DEFAULT false,
+  early_settlement_interest_installments integer NOT NULL DEFAULT 7,
+  principal_installment_amount numeric(12, 2) NOT NULL DEFAULT 0,
   created_at timestamptz DEFAULT now(),
   updated_at timestamptz DEFAULT now()
 );

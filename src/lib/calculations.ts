@@ -6,7 +6,7 @@ import {
   setDate,
   isAfter,
 } from "date-fns"
-import type { Client, Payment, InstallmentRow } from "@/types/finance"
+import type { Client, Payment, InstallmentRow, EarlySettlementSummary } from "@/types/finance"
 
 export const DUE_DAY = 28
 
@@ -332,6 +332,105 @@ export function generateSchedule(
   }
 
   return rows
+}
+
+export function calculateEarlySettlement(
+  client: Client,
+  rows: InstallmentRow[],
+  settlementDate: string
+): EarlySettlementSummary | null {
+  if (!client.early_settlement_enabled) return null
+
+  const principalInstallmentAmount =
+    client.principal_installment_amount > 0
+      ? client.principal_installment_amount
+      : client.loan_amount > 0 && client.num_installments > 0
+        ? Math.round(client.loan_amount / client.num_installments)
+        : 0
+
+  if (principalInstallmentAmount <= 0) return null
+
+  const byInstallment = new Map<
+    number,
+    {
+      remittance_date: string
+      installment_amount: number
+      received_amount: number
+      afc_recv: number
+    }
+  >()
+
+  for (const row of rows) {
+    const current = byInstallment.get(row.installment_no) ?? {
+      remittance_date: row.remittance_date,
+      installment_amount: row.installment_amount,
+      received_amount: 0,
+      afc_recv: 0,
+    }
+
+    current.received_amount += row.received_amount
+    current.afc_recv += row.afc_recv
+    byInstallment.set(row.installment_no, current)
+  }
+
+  const pendingInstallments = [...byInstallment.entries()]
+    .map(([installment_no, item]) => {
+      const fullPending = Math.max(0, item.installment_amount - item.received_amount)
+      const principalPending = Math.max(0, principalInstallmentAmount - item.received_amount)
+
+      return {
+        installment_no,
+        ...item,
+        fullPending,
+        principalPending,
+      }
+    })
+    .filter((item) => item.fullPending > 0)
+    .sort((a, b) => a.installment_no - b.installment_no)
+
+  const dueInstallments = pendingInstallments.filter(
+    (item) => item.remittance_date <= settlementDate
+  )
+  const futureInstallments = pendingInstallments.filter(
+    (item) => item.remittance_date > settlementDate
+  )
+  const upcomingFullInterest = futureInstallments.slice(
+    0,
+    client.early_settlement_interest_installments
+  )
+  const futurePrincipal = futureInstallments.slice(
+    client.early_settlement_interest_installments
+  )
+
+  const dueInstallmentsAmount = dueInstallments.reduce(
+    (sum, item) => sum + item.fullPending,
+    0
+  )
+  const upcomingFullInterestAmount = upcomingFullInterest.reduce(
+    (sum, item) => sum + item.fullPending,
+    0
+  )
+  const futurePrincipalAmount = futurePrincipal.reduce(
+    (sum, item) => sum + item.principalPending,
+    0
+  )
+  const afcDue = rows.reduce((sum, row) => sum + row.afc_recv, 0)
+
+  return {
+    due_installments_amount: dueInstallmentsAmount,
+    upcoming_full_interest_amount: upcomingFullInterestAmount,
+    future_principal_amount: futurePrincipalAmount,
+    afc_due: afcDue,
+    total:
+      dueInstallmentsAmount +
+      upcomingFullInterestAmount +
+      futurePrincipalAmount +
+      afcDue,
+    due_installments_count: dueInstallments.length,
+    upcoming_full_interest_count: upcomingFullInterest.length,
+    future_principal_count: futurePrincipal.length,
+    principal_installment_amount: principalInstallmentAmount,
+  }
 }
 
 export function formatCurrency(amount: number): string {

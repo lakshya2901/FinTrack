@@ -70,6 +70,18 @@ export const createClientSchema = z.object({
     .min(0, "Interest rate cannot be negative")
     .max(999.99, "Rate too large")
     .default(0),
+  early_settlement_enabled: z.boolean().default(false),
+  early_settlement_interest_installments: z
+    .number()
+    .int("Must be a whole number")
+    .min(0, "Cannot be negative")
+    .max(360, "Maximum 360 installments")
+    .default(7),
+  principal_installment_amount: z
+    .number()
+    .min(0, "Principal installment cannot be negative")
+    .max(99999999.99, "Amount too large")
+    .default(0),
 });
 
 export const updateClientSchema = createClientSchema.partial();

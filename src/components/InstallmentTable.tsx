@@ -29,6 +29,7 @@ import {
   formatCurrency,
   formatDate,
   calcTotalPayable,
+  calculateEarlySettlement,
   exportToCSV,
   formatAsDateInput,
 } from "@/lib/calculations"
@@ -148,7 +149,13 @@ export function InstallmentTable() {
   const displayName = getClientDisplayName(client)
   const companyName = client.company
   const totalInterest = (client.loan_amount * client.interest_rate / 100) * client.num_installments
-  const settlementAmount = Math.max(0, totalPending) + totalPenalty
+  const regularSettlementAmount = Math.max(0, totalPending) + totalPenalty
+  const earlySettlement = calculateEarlySettlement(
+    client,
+    schedule,
+    debouncedSettlementDate
+  )
+  const settlementAmount = earlySettlement?.total ?? regularSettlementAmount
 
   const openPaymentModal = (instNo: number) => {
     setSelectedInstNo(instNo)
@@ -518,6 +525,59 @@ export function InstallmentTable() {
               </div>
             </div>
           </div>
+
+          {earlySettlement && (
+            <div className="mt-4 rounded-md border border-border bg-muted/30 p-4 print:bg-white print:border-black">
+              <div className="flex items-center justify-between gap-4 mb-3">
+                <div>
+                  <h4 className="text-sm font-bold text-foreground print:text-black">
+                    EARLY SETTLEMENT BREAKUP
+                  </h4>
+                  <p className="text-xs text-muted-foreground print:text-black">
+                    Due installments + next {client.early_settlement_interest_installments} full installments + principal-only balance
+                  </p>
+                </div>
+                <Badge variant="outline" className="print:hidden">
+                  Principal {formatCurrency(earlySettlement.principal_installment_amount)}
+                </Badge>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-4">
+                <div>
+                  <div className="text-xs text-muted-foreground print:text-black">
+                    Due Till Date ({earlySettlement.due_installments_count})
+                  </div>
+                  <div className="text-base font-bold print:text-black">
+                    {formatCurrency(earlySettlement.due_installments_amount)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground print:text-black">
+                    Next Full Inst ({earlySettlement.upcoming_full_interest_count})
+                  </div>
+                  <div className="text-base font-bold print:text-black">
+                    {formatCurrency(earlySettlement.upcoming_full_interest_amount)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground print:text-black">
+                    Principal Only ({earlySettlement.future_principal_count})
+                  </div>
+                  <div className="text-base font-bold print:text-black">
+                    {formatCurrency(earlySettlement.future_principal_amount)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground print:text-black">
+                    AFC Due
+                  </div>
+                  <div className="text-base font-bold text-destructive print:text-black">
+                    {formatCurrency(earlySettlement.afc_due)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="mt-6 flex justify-between items-center text-xs text-muted-foreground print:text-black">
             <div className="hidden print:block font-medium">

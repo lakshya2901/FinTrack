@@ -1,4 +1,4 @@
-import { useMemo, memo } from "react"
+import { useMemo, useState, memo } from "react"
 import {
   TrendingUp,
   TrendingDown,
@@ -44,6 +44,19 @@ interface CollectionItem {
   received: number
   pending: number
   isPartial: boolean
+  daysDelay: number
+}
+
+interface ClientCollectionItem {
+  id: string
+  name: string
+  code: string
+  vehicleNo: string
+  company: Client["company"]
+  pending: number
+  installments: CollectionItem[]
+  maxDaysDelay: number
+  partialCount: number
 }
 
 const StatCard = memo(function StatCard({
@@ -166,6 +179,111 @@ function CollectionList({
   )
 }
 
+function NeedToCollectList({
+  items,
+}: {
+  items: ClientCollectionItem[]
+}) {
+  const [expandedClientId, setExpandedClientId] = useState<string | null>(null)
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Need To Collect</CardTitle>
+        <CardDescription>
+          One row per client; click to see delay details
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {items.length === 0 ? (
+          <p className="text-muted-foreground text-sm py-8 text-center">
+            No pending collections right now.
+          </p>
+        ) : (
+          <div className="divide-y divide-border">
+            {items.map((item) => {
+              const expanded = expandedClientId === item.id
+
+              return (
+                <div key={item.id} className="py-3 first:pt-0 last:pb-0">
+                  <button
+                    type="button"
+                    className="w-full text-left"
+                    onClick={() => setExpandedClientId(expanded ? null : item.id)}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold truncate">{item.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {item.code} | {item.vehicleNo}
+                        </p>
+                      </div>
+                      <Badge
+                        variant={item.company === "Gandhar Investment" ? "default" : "secondary"}
+                        className="text-[10px] shrink-0"
+                      >
+                        {item.company === "Gandhar Investment" ? "Gandhar" : "Mahalaxmi"}
+                      </Badge>
+                    </div>
+
+                    <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+                      <div>
+                        <p className="text-muted-foreground">Take</p>
+                        <p className="font-bold text-destructive">
+                          {formatCurrency(item.pending)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Pending Inst</p>
+                        <p className="font-medium">{item.installments.length}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Max Delay</p>
+                        <p className="font-medium">
+                          {item.maxDaysDelay > 0 ? `${item.maxDaysDelay}d` : "Today"}
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+
+                  {expanded && (
+                    <div className="mt-3 rounded-md border bg-muted/30 p-2">
+                      <div className="grid gap-2">
+                        {item.installments.map((inst) => (
+                          <div
+                            key={`${inst.id}-${inst.installmentNo}`}
+                            className="flex items-center justify-between gap-3 text-xs"
+                          >
+                            <div>
+                              <p className="font-medium">Inst #{inst.installmentNo}</p>
+                              <p className="text-muted-foreground">
+                                {formatDate(inst.remittanceDate)}
+                                {inst.isPartial ? " | Partial paid" : ""}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="font-semibold text-destructive">
+                                {formatCurrency(inst.pending)}
+                              </p>
+                              <p className="text-muted-foreground">
+                                {inst.daysDelay > 0 ? `${inst.daysDelay} days delay` : "Due today"}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 export function Dashboard() {
   const { clients, payments } = useFinanceStore()
 
@@ -207,11 +325,13 @@ export function Dashboard() {
           received: 0,
           pending: row.installment_amount,
           isPartial: false,
+          daysDelay: 0,
         }
 
         current.received += row.received_amount
         current.pending = Math.max(0, current.amount - current.received)
         current.isPartial = current.received > 0 && current.pending > 0
+        current.daysDelay = Math.max(current.daysDelay, row.days_delay)
         installments.set(row.installment_no, current)
       }
 
@@ -231,6 +351,29 @@ export function Dashboard() {
       const byDate = a.remittanceDate.localeCompare(b.remittanceDate)
       return byDate || b.pending - a.pending
     })
+    const needToCollectByClient = [...needToCollectItems.reduce(
+      (acc, item) => {
+        const current = acc.get(item.id) ?? {
+          id: item.id,
+          name: item.name,
+          code: item.code,
+          vehicleNo: item.vehicleNo,
+          company: item.company,
+          pending: 0,
+          installments: [],
+          maxDaysDelay: 0,
+          partialCount: 0,
+        }
+
+        current.pending += item.pending
+        current.installments.push(item)
+        current.maxDaysDelay = Math.max(current.maxDaysDelay, item.daysDelay)
+        current.partialCount += item.isPartial ? 1 : 0
+        acc.set(item.id, current)
+        return acc
+      },
+      new Map<string, ClientCollectionItem>()
+    ).values()].sort((a, b) => b.pending - a.pending)
 
     return {
       totalExpected,
@@ -243,6 +386,7 @@ export function Dashboard() {
       dueTodayAmount: dueTodayItems.reduce((sum, item) => sum + item.pending, 0),
       needToCollectItems,
       needToCollectAmount: needToCollectItems.reduce((sum, item) => sum + item.pending, 0),
+      needToCollectByClient,
     }
   }, [clients, payments])
 
@@ -349,7 +493,7 @@ export function Dashboard() {
             value={formatCurrency(summary.needToCollectAmount)}
             icon={WalletCards}
             variant="destructive"
-            description={`${summary.needToCollectItems.length} unpaid or partial installments`}
+            description={`${summary.needToCollectByClient.length} clients with unpaid installments`}
           />
         </div>
         <div className="xl:col-span-2">
@@ -370,12 +514,7 @@ export function Dashboard() {
           items={summary.dueTodayItems}
           emptyText="No installments due today."
         />
-        <CollectionList
-          title="Need To Collect"
-          description="Due or overdue installments with balance remaining"
-          items={summary.needToCollectItems.slice(0, 12)}
-          emptyText="No pending collections right now."
-        />
+        <NeedToCollectList items={summary.needToCollectByClient.slice(0, 12)} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">

@@ -22,6 +22,9 @@ export interface Client {
   address: string;
   loan_amount: number;
   interest_rate: number;
+  early_settlement_enabled: boolean;
+  early_settlement_interest_installments: number;
+  principal_installment_amount: number;
   created_at: string;
   updated_at: string;
 }
@@ -33,6 +36,9 @@ const SELECT_FIELDS = `id, company, client_name, rc_endorsed, agreement_code, ve
             COALESCE(relation_name, '') as relation_name,
             COALESCE(mobile_number, '') as mobile_number, COALESCE(address, '') as address,
             COALESCE(loan_amount::float, 0) as loan_amount, COALESCE(interest_rate::float, 0) as interest_rate,
+            COALESCE(early_settlement_enabled, false) as early_settlement_enabled,
+            COALESCE(early_settlement_interest_installments, 7) as early_settlement_interest_installments,
+            COALESCE(principal_installment_amount::float, 0) as principal_installment_amount,
             created_at, updated_at`;
 
 export async function getAllClients(): Promise<Client[]> {
@@ -58,8 +64,9 @@ export async function createClient(data: CreateClientInput): Promise<Client> {
     `INSERT INTO clients (company, client_name, rc_endorsed, agreement_code,
                           vehicle_no, agreement_date, installment_amount, num_installments,
                           prefix, relation_type, relation_name, mobile_number, address, loan_amount, interest_rate,
-                          installment_starts_from_agreement_date)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                          installment_starts_from_agreement_date, early_settlement_enabled,
+                          early_settlement_interest_installments, principal_installment_amount)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
      RETURNING ${SELECT_FIELDS}`,
     [
       data.company,
@@ -78,6 +85,9 @@ export async function createClient(data: CreateClientInput): Promise<Client> {
       data.loan_amount ?? 0,
       data.interest_rate ?? 0,
       data.installment_starts_from_agreement_date ?? false,
+      data.early_settlement_enabled ?? false,
+      data.early_settlement_interest_installments ?? 7,
+      data.principal_installment_amount ?? 0,
     ]
   );
   return rows[0];
