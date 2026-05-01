@@ -171,6 +171,8 @@ export function generateSchedule(
 
   // Track how much surplus carries over from previous installment overpayments
   let carryForward = 0
+  let carryForwardSourceId: string | null = null
+  let carryForwardReceivedDate: string | null = null
 
   // Generate EXACT num_installments rows
   for (let i = 1; i <= num_installments; i++) {
@@ -189,99 +191,61 @@ export function generateSchedule(
     // How much is needed for this installment
     let installmentRemaining = installment_amount
 
-    // Apply carry-forward from previous overpayments
+    // 1. Apply carry-forward from previous overpayments
     if (carryForward > 0) {
       const applied = Math.min(carryForward, installmentRemaining)
       installmentRemaining -= applied
-      runningBalance = calculateBalance(runningBalance, applied)
+      // Note: runningBalance was already reduced when the source payment was recorded
       carryForward -= applied
 
-      if (installmentRemaining <= 0) {
-        // Entire installment was covered by carry-forward
-        rows.push({
-          installment_no: i,
-          due_date: format(dueDate, "yyyy-MM-dd"),
-          remittance_date: format(remittanceDate, "yyyy-MM-dd"),
-          installment_amount,
-          received_amount: applied,
-          received_date: null, // covered by spillover, no explicit payment date
-          balance_amount: Math.max(0, runningBalance),
-          days_delay: 0,
-          afc_recv: 0,
-          interest_payable: 0,
-          payment_id: null,
-          is_partial: false,
-          is_advance: false,
-        })
-        continue
-      }
-    }
-
-    if (instPayments.length === 0 && installmentRemaining === installment_amount) {
-      // No payment and no carry-forward applied — fully unpaid
-      // Calculate real-time AFC on the full installment amount based on settlement date
-      const afcDue = calculateAfcDue(
-        format(remittanceDate, "yyyy-MM-dd"),
-        settlementDate,
-        installment_amount
-      )
+      // Calculate delay and AFC for the spillover amount
+      const receivedDateObj = carryForwardReceivedDate ? parseISO(carryForwardReceivedDate) : null
+      const days = receivedDateObj ? calcDelayDays(remittanceDate, receivedDateObj) : 0
+      const afc = calcAfcRecv(days, applied)
 
       rows.push({
         installment_no: i,
         due_date: format(dueDate, "yyyy-MM-dd"),
         remittance_date: format(remittanceDate, "yyyy-MM-dd"),
         installment_amount,
-        received_amount: 0,
-        received_date: null,
-        balance_amount: runningBalance,
-        days_delay: calculateDays(settlementDate, format(remittanceDate, "yyyy-MM-dd")),
-        afc_recv: afcDue,
+        received_amount: applied,
+        received_date: carryForwardReceivedDate,
+        balance_amount: Math.max(0, runningBalance),
+        days_delay: days,
+        afc_recv: afc,
         interest_payable: 0,
-        payment_id: null,
+        payment_id: carryForwardSourceId, // Now linked to source payment for deletion
         is_partial: false,
         is_advance: false,
       })
-    } else if (instPayments.length === 0 && installmentRemaining < installment_amount) {
-      // Partial carry-forward was applied but no explicit payment; remaining shortfall
-      const shortfall = installmentRemaining
-      const afcDue = calculateAfcDue(
-        format(remittanceDate, "yyyy-MM-dd"),
-        settlementDate,
-        shortfall
-      )
 
-      rows.push({
-        installment_no: i,
-        due_date: format(dueDate, "yyyy-MM-dd"),
-        remittance_date: format(remittanceDate, "yyyy-MM-dd"),
-        installment_amount,
-        received_amount: installment_amount - installmentRemaining,
-        received_date: null,
-        balance_amount: runningBalance,
-        days_delay: calculateDays(settlementDate, format(remittanceDate, "yyyy-MM-dd")),
-        afc_recv: afcDue,
-        interest_payable: 0,
-        payment_id: null,
-        is_partial: shortfall > 0,
-        is_advance: false,
-      })
-    } else {
-      // One or more explicit payments for this installment
+      if (carryForward <= 0) {
+        carryForwardSourceId = null
+        carryForwardReceivedDate = null
+      }
+    }
+
+    // 2. Process explicit payments and any remaining shortfall
+    if (instPayments.length > 0) {
+      // Explicit payments for this installment
       instPayments.forEach((pmt, idx) => {
-        const receivedDate = parseISO(pmt.received_date)
         const amountApplied = Math.min(pmt.received_amount, installmentRemaining)
         const surplus = pmt.received_amount - amountApplied
 
         installmentRemaining -= amountApplied
-        runningBalance = calculateBalance(runningBalance, amountApplied)
+        // Reduce the TOTAL running balance by the FULL amount of the payment immediately
+        runningBalance = calculateBalance(runningBalance, pmt.received_amount)
 
         // AFC: if this payment was delayed, calculate on the amount applied
+        const receivedDate = parseISO(pmt.received_date)
         const days = calcDelayDays(remittanceDate, receivedDate)
         const afc = calcAfcRecv(days, amountApplied)
 
         // Add surplus to carry-forward for next installments
         if (surplus > 0) {
           carryForward += surplus
+          carryForwardSourceId = pmt.id
+          carryForwardReceivedDate = pmt.received_date
         }
 
         const isLastPayment = idx === instPayments.length - 1
@@ -291,7 +255,7 @@ export function generateSchedule(
           due_date: format(dueDate, "yyyy-MM-dd"),
           remittance_date: format(remittanceDate, "yyyy-MM-dd"),
           installment_amount,
-          received_amount: amountApplied,
+          received_amount: amountApplied, // Show only what was applied to THIS installment
           received_date: pmt.received_date,
           balance_amount: Math.max(0, runningBalance),
           days_delay: days,
@@ -302,32 +266,31 @@ export function generateSchedule(
           is_advance: false,
         })
       })
+    }
+    
+    // 3. If there's still a remaining shortfall, show a pending/partial row
+    if (installmentRemaining > 0) {
+      const afcDue = calculateAfcDue(
+        format(remittanceDate, "yyyy-MM-dd"),
+        settlementDate,
+        installmentRemaining
+      )
 
-      // If there's still a remaining shortfall after all payments for this installment,
-      // calculate AFC on the shortfall based on settlement date
-      if (installmentRemaining > 0) {
-        const afcShortfall = calculateAfcDue(
-          format(remittanceDate, "yyyy-MM-dd"),
-          settlementDate,
-          installmentRemaining
-        )
-
-        rows.push({
-          installment_no: i,
-          due_date: format(dueDate, "yyyy-MM-dd"),
-          remittance_date: format(remittanceDate, "yyyy-MM-dd"),
-          installment_amount,
-          received_amount: 0,
-          received_date: null,
-          balance_amount: Math.max(0, runningBalance),
-          days_delay: calculateDays(settlementDate, format(remittanceDate, "yyyy-MM-dd")),
-          afc_recv: afcShortfall,
-          interest_payable: 0,
-          payment_id: null,
-          is_partial: true,
-          is_advance: false,
-        })
-      }
+      rows.push({
+        installment_no: i,
+        due_date: format(dueDate, "yyyy-MM-dd"),
+        remittance_date: format(remittanceDate, "yyyy-MM-dd"),
+        installment_amount,
+        received_amount: 0,
+        received_date: null,
+        balance_amount: Math.max(0, runningBalance),
+        days_delay: calculateDays(settlementDate, format(remittanceDate, "yyyy-MM-dd")),
+        afc_recv: afcDue,
+        interest_payable: 0,
+        payment_id: null,
+        is_partial: installmentRemaining < installment_amount,
+        is_advance: false,
+      })
     }
   }
 
