@@ -40,7 +40,7 @@ app.use("/api/settings", settingsRoutes);
 app.use("/api", paymentRoutes);
 
 // ─── Cron Trigger (for Vercel/External Scheduler) ───────────
-app.post("/api/cron/daily-report", async (req, res) => {
+app.get("/api/send-daily-report", async (req, res) => {
   // Check for Vercel Cron header or a custom secret
   const authHeader = req.headers.authorization;
   const isVercelCron = req.headers["x-vercel-cron"] === "1";

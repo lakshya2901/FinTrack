@@ -14,8 +14,8 @@
   ],
   "crons": [
     {
-      "path": "/api/cron/daily-report",
-      "schedule": "30 * * * *"
+      "path": "/api/send-daily-report",
+      "schedule": "0 * * * *"
     }
   ]
 }
