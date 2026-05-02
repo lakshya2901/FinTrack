@@ -320,7 +320,7 @@ export function InstallmentTable() {
                       <h2>Client Details</h2>
                       <div className="print-field">
                         <span>Name</span>
-                        <strong className="print-nowrap">{displayName}</strong>
+                        <strong className="print-wrap">{displayName}</strong>
                       </div>
                       <div className="print-field">
                         <span>Agreement Date</span>
@@ -498,41 +498,52 @@ export function InstallmentTable() {
             <span className="hidden print:inline">As of {settlementStr}</span>
           </div>
 
-          <div className="grid grid-cols-3 md:grid-cols-3 gap-4 print-settlement-grid">
-
+          {/* ── SCREEN layout (hidden on print) ── */}
+          <div className="grid grid-cols-3 md:grid-cols-3 gap-4 print:hidden">
             <div>
-              <div className="text-xs text-muted-foreground mb-1 print:text-black">Loan Amount</div>
-              <div className="text-lg font-bold print:text-base">{formatCurrency(client.loan_amount)}</div>
+              <div className="text-xs text-muted-foreground mb-1">Loan Amount</div>
+              <div className="text-lg font-bold">{formatCurrency(client.loan_amount)}</div>
             </div>
-
             <div>
-              <div className="text-xs text-muted-foreground mb-1 print:text-black">Total Interest</div>
-              <div className="text-lg font-bold print:text-base text-amber-600 print:text-black">{formatCurrency(totalInterest)}</div>
+              <div className="text-xs text-muted-foreground mb-1">Advance Interest</div>
+              <div className="text-lg font-bold text-amber-600">{formatCurrency(totalInterest)}</div>
             </div>
 
-            <div className="print-settlement-closing-cell">
-              <div className="text-xs text-muted-foreground mb-1 print:text-black">Total Payable</div>
-              <div className="text-lg font-bold print:text-base">{formatCurrency(totalPayable)}</div>
-            </div>
 
-            <div>
-              <div className="text-xs text-muted-foreground mb-1 print:text-black">Installment Balance</div>
-              <div className="text-lg font-bold print:text-base">{formatCurrency(Math.max(0, totalPending))}</div>
-            </div>
 
-            <div>
-              <div className="text-xs text-muted-foreground mb-1 print:text-black">AFC Due</div>
-              <div className="text-lg font-bold text-destructive print:text-base print:text-black">{formatCurrency(totalPenalty)}</div>
-            </div>
 
-            <div className="border-t-2 border-foreground pt-4 md:border-t-0 md:pt-0 print:border-t-0 print:pt-0 print-settlement-total print-settlement-closing-cell">
-              <div className="text-xs font-semibold text-muted-foreground mb-1 print:text-black">TOTAL SETTLEMENT</div>
-              <div className="text-xl font-extrabold text-primary print:text-base print:text-black">
-                {formatCurrency(settlementAmount)}
-              </div>
-            </div>
           </div>
 
+          {/* ── PRINT layout (hidden on screen) — clean ledger-style breakdown ── */}
+          <table className="hidden print:table print-settlement-ledger">
+            <colgroup>
+              <col style={{ width: "5%" }} />
+              <col style={{ width: "55%" }} />
+              <col style={{ width: "40%" }} />
+            </colgroup>
+            <tbody>
+
+              <tr className="print-ledger-subtotal-row">
+                <td className="print-ledger-sign"></td>
+                <td className="print-ledger-label">Installment Balance Outstanding</td>
+                <td className="print-ledger-value">{formatCurrency(Math.max(0, totalPending))}</td>
+              </tr>
+              {totalPenalty > 0 && (
+                <tr>
+                  <td className="print-ledger-sign">+</td>
+                  <td className="print-ledger-label">AFC / Penalty Charges (Late Payment)</td>
+                  <td className="print-ledger-value">{formatCurrency(totalPenalty)}</td>
+                </tr>
+              )}
+              <tr className="print-ledger-total-row">
+                <td className="print-ledger-sign">=</td>
+                <td className="print-ledger-label">Total Settlement Amount</td>
+                <td className="print-ledger-value">{formatCurrency(settlementAmount)}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          {/* Early settlement breakup (screen + print) */}
           {earlySettlement && (
             <div className="mt-4 rounded-md border border-border bg-muted/30 p-4 print:bg-white print:border-black">
               <div className="flex items-center justify-between gap-4 mb-3">
