@@ -595,7 +595,7 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="grid gap-2">
                     <Label htmlFor="earlySettlementInterestInstallments">
-                      Full-interest future installments
+                      Next full installments/months
                       {errors.earlySettlementInterestInstallments && (
                         <span className="text-destructive text-xs block">
                           {errors.earlySettlementInterestInstallments}
@@ -606,9 +606,14 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
                       id="earlySettlementInterestInstallments"
                       type="number"
                       min={0}
+                      step={1}
                       value={earlySettlementInterestInstallments}
-                      onChange={(e) => setEarlySettlementInterestInstallments(e.target.value)}
+                      onChange={(e) => setEarlySettlementInterestInstallments(e.target.value.replace(/\D/g, ""))}
+                      placeholder="7"
                     />
+                    <p className="text-xs text-muted-foreground">
+                      Used in settlement as: Next {settlementInterestInst} full installments
+                    </p>
                   </div>
 
                   <div className="grid gap-2">
@@ -666,6 +671,21 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
           </AlertDialogHeader>
 
           <div className="rounded-md border bg-muted/40 p-3 text-sm">
+            <div className="mb-3 grid gap-2">
+              <Label htmlFor="earlySettlementInterestInstallmentsDialog">
+                Next full installments/months
+              </Label>
+              <Input
+                id="earlySettlementInterestInstallmentsDialog"
+                type="number"
+                min={0}
+                step={1}
+                value={earlySettlementInterestInstallments}
+                onChange={(e) => setEarlySettlementInterestInstallments(e.target.value.replace(/\D/g, ""))}
+                placeholder="7"
+              />
+            </div>
+
             {earlySettlementPreview ? (
               <div className="grid gap-2">
                 <div className="flex justify-between gap-4">
