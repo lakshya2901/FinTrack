@@ -72,8 +72,8 @@ export function ClientList() {
   return (
     <div className="flex flex-col h-full">
       {/* Toolbar */}
-      <div className="px-6 py-4 border-b border-border flex items-center gap-3 flex-wrap">
-        <div className="flex items-center gap-2 flex-1 min-w-48">
+      <div className="px-4 md:px-6 py-4 border-b border-border flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-1 min-w-[200px]">
           <Search className="size-4 text-muted-foreground shrink-0" />
           <Input
             value={filterSearch}
@@ -110,7 +110,7 @@ export function ClientList() {
       </div>
 
       {/* Results count */}
-      <div className="px-6 py-2 border-b border-border">
+      <div className="px-4 md:px-6 py-2 border-b border-border">
         <p className="text-xs text-muted-foreground">
           {filtered.length} client{filtered.length !== 1 ? "s" : ""}
           {filterSearch || filterCompany !== "All" ? " (filtered)" : ""}
@@ -118,7 +118,7 @@ export function ClientList() {
       </div>
 
       {/* List */}
-      <div className="flex-1 overflow-auto p-6">
+      <div className="flex-1 overflow-auto p-4 md:p-6">
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 gap-4">
             <Building2 className="size-12 text-muted-foreground/30" />

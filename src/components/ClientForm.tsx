@@ -236,7 +236,7 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
   }
 
   return (
-    <div className="p-6 max-w-2xl mx-auto">
+    <div className="p-4 md:p-6 max-w-2xl mx-auto">
       <div className="mb-6">
         <h1 className="text-2xl font-bold tracking-tight">
           {editClient ? "Edit Client" : "New Client"}
@@ -343,7 +343,7 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
               </Label>
               <div className="flex gap-2">
                 <Select value={prefix || "__none"} onValueChange={(v) => setPrefix(v === "__none" ? "" : v)}>
-                  <SelectTrigger className="w-28 shrink-0" id="prefix">
+                  <SelectTrigger className="w-24 md:w-28 shrink-0" id="prefix">
                     <SelectValue placeholder="Prefix" />
                   </SelectTrigger>
                   <SelectContent>
@@ -370,7 +370,7 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
               <Label>Relation (S/O, D/O, W/O, C/O)</Label>
               <div className="flex gap-2">
                 <Select value={relationType || "__none"} onValueChange={(v) => setRelationType(v === "__none" ? "" : v)}>
-                  <SelectTrigger className="w-28 shrink-0" id="relationType">
+                  <SelectTrigger className="w-24 md:w-28 shrink-0" id="relationType">
                     <SelectValue placeholder="Type" />
                   </SelectTrigger>
                   <SelectContent>
@@ -455,7 +455,7 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="loanAmount">Issued Loan Amount (₹)</Label>
                 <Input
@@ -482,7 +482,7 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
               </div>
             </div>
             
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="installmentAmount">
                   Installment Amount (₹){" "}

@@ -187,7 +187,7 @@ export function InstallmentTable() {
   return (
     <div className="flex flex-col h-full print:block">
       {/* ===== SCREEN HEADER (hidden on print) ===== */}
-      <div className="px-6 py-4 border-b border-border flex items-start justify-between gap-4 flex-wrap print:hidden">
+      <div className="px-4 md:px-6 py-4 border-b border-border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 print:hidden">
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"
@@ -216,7 +216,7 @@ export function InstallmentTable() {
           </div>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 w-full md:w-auto mt-2 md:mt-0">
           <TallyImport client={client} />
           <Button
             variant="outline"
@@ -246,7 +246,7 @@ export function InstallmentTable() {
       </div>
 
       {/* Settlement Date Input (hidden on print) */}
-      <div className="px-6 py-3 bg-muted/30 border-b border-border flex items-center gap-4 print:hidden">
+      <div className="px-4 md:px-6 py-3 bg-muted/30 border-b border-border flex flex-wrap items-center gap-2 md:gap-4 print:hidden">
         <label className="text-sm font-medium">Settlement Date:</label>
         <input
           type="text"
@@ -492,14 +492,14 @@ export function InstallmentTable() {
 
       {/* Settlement Summary Section (shows both on screen and print) */}
       {schedule.length > 0 && (
-        <div className="border-t-2 border-border px-6 py-6 bg-card print:bg-white print:border-t print:border-black print-settlement">
+        <div className="border-t-2 border-border px-4 md:px-6 py-6 bg-card print:bg-white print:border-t print:border-black print-settlement">
           <div className="print-settlement-heading">
             <h3 className="text-sm font-bold mb-4 text-foreground print:text-black">SETTLEMENT CALCULATION</h3>
             <span className="hidden print:inline">As of {settlementStr}</span>
           </div>
 
           {/* ── SCREEN layout (hidden on print) ── */}
-          <div className="grid grid-cols-3 md:grid-cols-3 gap-4 print:hidden">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 print:hidden">
             <div>
               <div className="text-xs text-muted-foreground mb-1">Loan Amount</div>
               <div className="text-lg font-bold">{formatCurrency(client.loan_amount)}</div>
@@ -560,7 +560,7 @@ export function InstallmentTable() {
                 </Badge>
               </div>
 
-              <div className="grid gap-3 md:grid-cols-4">
+              <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
                 <div>
                   <div className="text-xs text-muted-foreground print:text-black">
                     Due Till Date ({earlySettlement.due_installments_count})
@@ -601,7 +601,7 @@ export function InstallmentTable() {
 
       {/* Footer totals - Compact version (hidden on print) */}
       {schedule.length > 0 && (
-        <div className="border-t border-border px-6 py-3 flex items-center gap-6 text-sm bg-muted/30 flex-wrap print:hidden">
+        <div className="border-t border-border px-4 md:px-6 py-3 flex items-center gap-4 md:gap-6 text-sm bg-muted/30 flex-wrap print:hidden">
           <span className="text-muted-foreground">
             {schedule.length} entries
           </span>

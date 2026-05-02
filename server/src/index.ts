@@ -40,13 +40,16 @@ app.use(errorHandler);
 
 // ─── Start Server ───────────────────────────────────────────
 async function start() {
-  await checkDatabaseConnection();
-
   app.listen(PORT, () => {
     console.log(`\n🚀 FinTrack API server running on http://localhost:${PORT}`);
     console.log(`   Health check: http://localhost:${PORT}/api/health`);
     console.log(`   Clients API:  http://localhost:${PORT}/api/clients`);
     console.log(`   Payments API: http://localhost:${PORT}/api/payments\n`);
+  });
+
+  // Check database connection without blocking server startup
+  checkDatabaseConnection().catch(err => {
+    console.error("❌ Background DB connection check failed:", err);
   });
 
   // ─── Cron Jobs ──────────────────────────────────────────────
