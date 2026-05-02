@@ -63,10 +63,8 @@ app.get("/api/send-daily-report", async (req, res) => {
     return res.json({ success: true, message: "Daily report skipped (disabled)" });
   }
 
-  if (currentHourIST !== Number(targetHour)) {
-    console.log(`⏭️ Daily report skipped (Hour ${currentHourIST} does not match target ${targetHour} IST)`);
-    return res.json({ success: true, message: `Skipped (Target: ${targetHour} IST)` });
-  }
+  // Note: Hour check is bypassed for Vercel Hobby Plan (once-daily execution)
+  // The schedule is fixed in vercel.json (e.g., 7:00 AM IST)
 
   try {
     console.log("⏰ Triggering manual daily report via endpoint...");
