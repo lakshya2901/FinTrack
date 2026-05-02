@@ -72,6 +72,27 @@ const RowStatus = memo(function RowStatus({ row }: { row: InstallmentRow }) {
   )
 })
 
+function formatDayOrdinal(dateStr: string): string {
+  const day = Number(format(parseISO(dateStr), "d"))
+  const dayPadded = String(day).padStart(2, "0")
+  const lastTwoDigits = day % 100
+
+  if (lastTwoDigits >= 11 && lastTwoDigits <= 13) {
+    return `${dayPadded}th`
+  }
+
+  switch (day % 10) {
+    case 1:
+      return `${dayPadded}st`
+    case 2:
+      return `${dayPadded}nd`
+    case 3:
+      return `${dayPadded}rd`
+    default:
+      return `${dayPadded}th`
+  }
+}
+
 export function InstallmentTable() {
   const {
     selectedClientId,
@@ -148,6 +169,7 @@ export function InstallmentTable() {
   const totalPenalty = schedule.reduce((s, r) => s + r.afc_recv, 0)
   const displayName = getClientDisplayName(client)
   const companyName = client.company
+  const agreementDay = formatDayOrdinal(client.agreement_date)
   const totalInterest = (client.loan_amount * client.interest_rate / 100) * client.num_installments
   const regularSettlementAmount = Math.max(0, totalPending) + totalPenalty
   const earlySettlement = calculateEarlySettlement(
@@ -308,6 +330,10 @@ export function InstallmentTable() {
                       <div className="print-field">
                         <span>Vehicle Reg No.</span>
                         <strong>{client.vehicle_no}</strong>
+                      </div>
+                      <div className="print-field">
+                        <span>Due Date</span>
+                        <strong>{agreementDay} of every month</strong>
                       </div>
                     </div>
                   </div>
