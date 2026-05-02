@@ -530,14 +530,14 @@ export function InstallmentTable() {
               </tr>
               {totalPenalty > 0 && (
                 <tr>
-                  <td className="print-ledger-sign">+</td>
-                  <td className="print-ledger-label">AFC / Penalty Charges (Late Payment)</td>
+                  <td className="print-ledger-sign"></td>
+                  <td className="print-ledger-label">AFC Due</td>
                   <td className="print-ledger-value">{formatCurrency(totalPenalty)}</td>
                 </tr>
               )}
               <tr className="print-ledger-total-row">
-                <td className="print-ledger-sign">=</td>
-                <td className="print-ledger-label">Total Settlement Amount</td>
+                <td className="print-ledger-sign"></td>
+                <td className="print-ledger-label">Total Amount</td>
                 <td className="print-ledger-value">{formatCurrency(settlementAmount)}</td>
               </tr>
             </tbody>
