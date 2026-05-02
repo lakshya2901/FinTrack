@@ -12,6 +12,8 @@ import {
   replacePaymentsForClient,
   updatePayment,
   deletePayment,
+  fetchSetting,
+  updateSetting as saveSetting,
 } from "@/lib/data"
 import type { ClientFormValues, PaymentFormValues } from "@/types/finance"
 import { toast } from "sonner"
@@ -26,6 +28,8 @@ interface FinanceState {
   settlementDate: string // ISO date string, defaults to today
   loading: boolean
   error: string | null
+  dailyEmailsEnabled: boolean
+  dailyEmailsTime: number
 
   // Internal flags
   _loadingClients: boolean
@@ -47,6 +51,9 @@ interface FinanceState {
   setFilterCompany: (company: Company | "All") => void
   setFilterSearch: (search: string) => void
   setSettlementDate: (date: string) => void
+  loadSettings: () => Promise<void>
+  toggleDailyEmails: () => Promise<void>
+  setDailyEmailsTime: (hour: number) => Promise<void>
 }
 
 export const useFinanceStore = create<FinanceState>((set, get) => ({
@@ -59,6 +66,8 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   settlementDate: new Date().toISOString().split('T')[0],
   loading: false,
   error: null,
+  dailyEmailsEnabled: true,
+  dailyEmailsTime: 7,
   _loadingClients: false,
 
   loadClients: async () => {
@@ -272,6 +281,41 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
 
   setActiveView: (view) => set({ activeView: view }),
   setFilterCompany: (company) => set({ filterCompany: company }),
-  setFilterSearch: (search) => set({ filterSearch: search }),
-  setSettlementDate: (date) => set({ settlementDate: date }),
+  setFilterSearch: (search: string) => set({ filterSearch: search }),
+  setSettlementDate: (date: string) => set({ settlementDate: date }),
+
+  loadSettings: async () => {
+    try {
+      const enabled = await fetchSetting<boolean>("daily_emails_enabled")
+      const time = await fetchSetting<number>("daily_emails_time")
+      if (enabled !== null) set({ dailyEmailsEnabled: enabled })
+      if (time !== null) set({ dailyEmailsTime: Number(time) })
+    } catch (e) {
+      console.error("Failed to load settings", e)
+    }
+  },
+
+  toggleDailyEmails: async () => {
+    const newValue = !get().dailyEmailsEnabled
+    // Optimistic update
+    set({ dailyEmailsEnabled: newValue })
+    try {
+      await saveSetting("daily_emails_enabled", newValue)
+      toast.success(newValue ? "Daily emails enabled" : "Daily emails disabled")
+    } catch (e) {
+      // Rollback
+      set({ dailyEmailsEnabled: !newValue })
+      toast.error("Failed to update email setting")
+    }
+  },
+
+  setDailyEmailsTime: async (hour: number) => {
+    set({ dailyEmailsTime: hour })
+    try {
+      await saveSetting("daily_emails_time", hour)
+      toast.success(`Email schedule set to ${hour % 12 || 12} ${hour >= 12 ? 'PM' : 'AM'} IST`)
+    } catch (e) {
+      toast.error("Failed to update email time")
+    }
+  },
 }))

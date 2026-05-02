@@ -7,6 +7,8 @@ import clientRoutes from "./routes/clients.js";
 import paymentRoutes from "./routes/payments.js";
 import cron from "node-cron";
 import { generateDailyReport } from "./services/reportService.js";
+import settingsRoutes from "./routes/settings.js";
+import { getSetting } from "./services/settingsService.js";
 
 dotenv.config();
 
@@ -31,6 +33,7 @@ app.get("/api/health", (_req, res) => {
 
 app.use("/api/clients", clientRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/settings", settingsRoutes);
 
 // Payment routes that are nested under clients
 // e.g., GET /api/clients/:clientId/payments
@@ -45,6 +48,24 @@ app.post("/api/cron/daily-report", async (req, res) => {
 
   if (!isVercelCron && (!cronSecret || authHeader !== `Bearer ${cronSecret}`)) {
     return res.status(401).json({ error: "Unauthorized" });
+  }
+
+  // Check if automatic emails are enabled
+  const isEnabled = await getSetting("daily_emails_enabled", true);
+  const targetHour = await getSetting("daily_emails_time", 7);
+  
+  // Get current hour in IST
+  const nowIST = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  const currentHourIST = nowIST.getHours();
+
+  if (!isEnabled) {
+    console.log("⏭️ Daily report skipped (automatic emails disabled in settings)");
+    return res.json({ success: true, message: "Daily report skipped (disabled)" });
+  }
+
+  if (currentHourIST !== Number(targetHour)) {
+    console.log(`⏭️ Daily report skipped (Hour ${currentHourIST} does not match target ${targetHour} IST)`);
+    return res.json({ success: true, message: `Skipped (Target: ${targetHour} IST)` });
   }
 
   try {
@@ -75,11 +96,23 @@ async function start() {
   });
 
   // ─── Local Cron Jobs ────────────────────────────────────────
-  // Schedule daily report at 7:00 AM (only for local dev)
-  cron.schedule("0 7 * * *", () => {
-    generateDailyReport().catch(err => {
+  // Schedule daily report check every hour at :00 (local dev)
+  cron.schedule("0 * * * *", async () => {
+    try {
+      const isEnabled = await getSetting("daily_emails_enabled", true);
+      const targetHour = await getSetting("daily_emails_time", 7);
+      
+      const nowIST = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+      const currentHourIST = nowIST.getHours();
+
+      if (isEnabled && currentHourIST === Number(targetHour)) {
+        await generateDailyReport();
+      } else {
+        console.log(`⏰ Cron check: Enabled=${isEnabled}, Current=${currentHourIST}, Target=${targetHour}`);
+      }
+    } catch (err) {
       console.error("❌ Error running scheduled daily report:", err);
-    });
+    }
   }, {
     timezone: "Asia/Kolkata"
   });

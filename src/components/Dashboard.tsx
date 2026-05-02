@@ -1,4 +1,4 @@
-import { useMemo, useState, memo } from "react"
+import { useMemo, useState, useEffect, memo } from "react"
 import {
   TrendingUp,
   TrendingDown,
@@ -22,6 +22,15 @@ import {
 import { format } from "date-fns"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Switch } from "@/components/ui/switch"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { useFinanceStore } from "@/store/financeStore"
 import {
   generateSchedule,
@@ -285,7 +294,19 @@ function NeedToCollectList({
 }
 
 export function Dashboard() {
-  const { clients, payments } = useFinanceStore()
+  const { 
+    clients, 
+    payments, 
+    dailyEmailsEnabled, 
+    dailyEmailsTime,
+    loadSettings, 
+    toggleDailyEmails,
+    setDailyEmailsTime
+  } = useFinanceStore()
+
+  useEffect(() => {
+    loadSettings()
+  }, [loadSettings])
 
   const summary = useMemo(() => {
     let totalExpected = 0
@@ -448,11 +469,51 @@ export function Dashboard() {
 
   return (
     <div className="flex flex-col gap-4 md:gap-6 p-4 md:p-6">
-      <div>
-        <h1 className="text-xl md:text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground text-xs md:text-sm">
-          Financial overview across all clients
-        </p>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight">Dashboard</h1>
+          <p className="text-muted-foreground text-xs md:text-sm">
+            Financial overview across all clients
+          </p>
+        </div>
+
+        <div className="flex items-center gap-4 px-4 py-2 rounded-lg bg-muted/50 border border-border w-full md:w-auto">
+          <div className="flex items-center gap-3 pr-4 border-r border-border">
+            <div className="flex flex-col text-right">
+              <Label htmlFor="email-toggle" className="text-sm font-medium cursor-pointer">
+                Automatic Emails
+              </Label>
+              <span className="text-[10px] text-muted-foreground">
+                {dailyEmailsEnabled ? "Sending daily" : "Currently disabled"}
+              </span>
+            </div>
+            <Switch
+              id="email-toggle"
+              checked={dailyEmailsEnabled}
+              onCheckedChange={toggleDailyEmails}
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Label className="text-sm font-medium shrink-0">Time (IST)</Label>
+            <Select
+              value={dailyEmailsTime.toString()}
+              onValueChange={(v) => setDailyEmailsTime(parseInt(v))}
+              disabled={!dailyEmailsEnabled}
+            >
+              <SelectTrigger className="h-8 w-[100px] text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Array.from({ length: 24 }).map((_, i) => (
+                  <SelectItem key={i} value={i.toString()}>
+                    {i === 0 ? "12 AM" : i < 12 ? `${i} AM` : i === 12 ? "12 PM" : `${i - 12} PM`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">

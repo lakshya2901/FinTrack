@@ -105,3 +105,17 @@ export async function replacePaymentsForClient(
 export async function fetchAllPayments(): Promise<Payment[]> {
   return apiFetch<Payment[]>("/payments")
 }
+
+// --- Settings ---
+
+export async function fetchSetting<T>(key: string): Promise<T | null> {
+  const res = await apiFetch<{ key: string; value: T }>("/settings/" + key)
+  return res.value
+}
+
+export async function updateSetting(key: string, value: any): Promise<void> {
+  await apiFetch<void>("/settings", {
+    method: "POST",
+    body: JSON.stringify({ key, value }),
+  })
+}
