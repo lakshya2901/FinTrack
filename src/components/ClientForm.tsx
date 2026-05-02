@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useState, useEffect } from "react"
 import { format, parse, isValid } from "date-fns"
 import { Save, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -96,6 +96,65 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
   const [saving, setSaving] = useState(false)
   const [earlySettlementWarningOpen, setEarlySettlementWarningOpen] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+
+  // ─── Auto-save Draft ─────────────────────────────────────────
+  useEffect(() => {
+    if (editClient) return // Don't auto-save when editing existing records
+
+    const draft = localStorage.getItem("client_form_draft")
+    if (draft) {
+      try {
+        const data = JSON.parse(draft)
+        setCompany(data.company || "Gandhar Investment")
+        setPrefix(data.prefix || "")
+        setClientName(data.client_name || "")
+        setRelationType(data.relation_type || "")
+        setRelationName(data.relation_name || "")
+        setRcEndorsed(!!data.rc_endorsed)
+        setInstallmentStartsFromAgreementDate(!!data.installment_starts_from_agreement_date)
+        setAgreementCode(data.agreement_code || "")
+        setVehicleNo(data.vehicle_no || "")
+        setAgreementDateStr(data.agreement_date || "")
+        setMobileNumber(data.mobile_number || "")
+        setAddress(data.address || "")
+        setLoanAmount(data.loan_amount || "")
+        setInterestRate(data.interest_rate || "")
+        setEarlySettlementEnabled(!!data.early_settlement_enabled)
+        setEarlySettlementInterestInstallments(data.early_settlement_interest_installments || "7")
+        setPrincipalInstallmentAmount(data.principal_installment_amount || "")
+        setInstallmentAmount(data.installment_amount || "")
+        setNumInstallments(data.num_installments || "")
+      } catch (e) {
+        console.error("Failed to load draft", e)
+      }
+    }
+  }, [editClient])
+
+  useEffect(() => {
+    if (editClient) return
+
+    const timer = setTimeout(() => {
+      const data = {
+        company, prefix, client_name: clientName, relation_type: relationType,
+        relation_name: relationName, rc_endorsed: rcEndorsed,
+        installment_starts_from_agreement_date: installmentStartsFromAgreementDate,
+        agreement_code: agreementCode, vehicle_no: vehicleNo, agreement_date: agreementDateStr,
+        mobile_number: mobileNumber, address: address, loan_amount: loanAmount,
+        interest_rate: interestRate, early_settlement_enabled: earlySettlementEnabled,
+        early_settlement_interest_installments: earlySettlementInterestInstallments,
+        principal_installment_amount: principalInstallmentAmount,
+        installment_amount: installmentAmount, num_installments: numInstallments
+      }
+      localStorage.setItem("client_form_draft", JSON.stringify(data))
+    }, 1000)
+
+    return () => clearTimeout(timer)
+  }, [
+    editClient, company, prefix, clientName, relationType, relationName, rcEndorsed,
+    installmentStartsFromAgreementDate, agreementCode, vehicleNo, agreementDateStr,
+    mobileNumber, address, loanAmount, interestRate, earlySettlementEnabled,
+    earlySettlementInterestInstallments, principalInstallmentAmount, installmentAmount, numInstallments
+  ])
 
   const instAmt = parseFloat(installmentAmount.replace(/,/g, "")) || 0
   const numInst = parseInt(numInstallments) || 0
@@ -229,6 +288,7 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
       }
 
       onSuccess?.()
+      localStorage.removeItem("client_form_draft") // Clear draft on success
       if (!editClient) setActiveView("clients")
     } finally {
       setSaving(false)
@@ -283,7 +343,7 @@ export function ClientForm({ editClient, onSuccess, onCancel }: ClientFormProps)
               <Input
                 id="agreementCode"
                 value={agreementCode}
-                onChange={(e) => setAgreementCode(e.target.value)}
+                onChange={(e) => setAgreementCode(e.target.value.toUpperCase())}
                 placeholder="e.g. GI/2024/001"
                 aria-invalid={!!errors.agreementCode}
               />

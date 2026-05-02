@@ -7,10 +7,10 @@ const { Pool } = pg;
 
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  max: 20, // Increased max connection pool size for better concurrency
-  idleTimeoutMillis: 60000, // Keep connections alive longer to avoid cold starts
-  connectionTimeoutMillis: 15000, // Allow more time for initial serverless wake-up
-  keepAlive: true, // Prevent premature connection drops
+  max: 10, // Reduced for serverless to prevent Neon connection limit exhaustion
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 5000,
+  keepAlive: true,
 });
 
 /**
