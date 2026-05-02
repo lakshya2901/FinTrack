@@ -426,9 +426,13 @@ export function Dashboard() {
   }, [clients, payments])
 
   const pieData = useMemo(() => [
-    { name: "Received", value: summary.totalReceived, color: "var(--chart-2)" },
+    { name: "Received", value: Math.min(summary.totalReceived, summary.totalExpected), color: "var(--chart-2)" },
     { name: "Pending", value: Math.max(0, summary.totalPending), color: "var(--chart-5)" },
-  ], [summary.totalReceived, summary.totalPending])
+  ], [summary.totalExpected, summary.totalReceived, summary.totalPending])
+
+  const collectionPercent = summary.totalExpected > 0
+    ? Math.min(100, (summary.totalReceived / summary.totalExpected) * 100)
+    : 0
 
   const recentClients = useMemo(
     () =>
@@ -466,7 +470,7 @@ export function Dashboard() {
             value={formatCurrency(summary.totalReceived)}
             icon={TrendingUp}
             variant="success"
-            description={`${summary.totalExpected > 0 ? ((summary.totalReceived / summary.totalExpected) * 100).toFixed(1) : 0}% collected`}
+            description={`${collectionPercent.toFixed(1)}% collected`}
           />
         </div>
         <div className="xl:col-span-2">
@@ -647,7 +651,9 @@ export function Dashboard() {
                   client.installment_amount,
                   client.num_installments
                 )
-                const pct = expected > 0 ? (received / expected) * 100 : 0
+                const pct = expected > 0
+                  ? Math.min(100, (received / expected) * 100)
+                  : 0
 
                 return (
                   <div

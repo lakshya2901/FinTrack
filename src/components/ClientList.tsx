@@ -149,8 +149,9 @@ export function ClientList() {
                 (s, p) => s + p.received_amount,
                 0
               )
-              const progress =
+              const rawProgress =
                 totalPayable > 0 ? (received / totalPayable) * 100 : 0
+              const progress = Math.min(100, rawProgress)
               const isGandhar = client.company === "Gandhar Investment"
 
               return (

@@ -5,6 +5,8 @@ import { checkDatabaseConnection, closeDatabasePool } from "./config/database.js
 import { errorHandler } from "./middleware/errorHandler.js";
 import clientRoutes from "./routes/clients.js";
 import paymentRoutes from "./routes/payments.js";
+import cron from "node-cron";
+import { generateDailyReport } from "./services/reportService.js";
 
 dotenv.config();
 
@@ -46,6 +48,17 @@ async function start() {
     console.log(`   Clients API:  http://localhost:${PORT}/api/clients`);
     console.log(`   Payments API: http://localhost:${PORT}/api/payments\n`);
   });
+
+  // ─── Cron Jobs ──────────────────────────────────────────────
+  // Schedule daily report at 7:00 AM
+  cron.schedule("0 7 * * *", () => {
+    generateDailyReport().catch(err => {
+      console.error("❌ Error running scheduled daily report:", err);
+    });
+  }, {
+    timezone: "Asia/Kolkata" // Setting timezone as requested by the user's context (local time was IST)
+  });
+  console.log("⏰ Daily report scheduled for 07:00 AM IST");
 }
 
 // Graceful shutdown
