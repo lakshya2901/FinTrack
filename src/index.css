@@ -559,6 +559,12 @@
     word-break: break-word !important;
   }
 
+  .print-field strong.print-nowrap {
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+  }
+
   .print-field-stack {
     display: block !important;
   }

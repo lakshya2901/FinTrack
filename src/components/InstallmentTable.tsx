@@ -287,7 +287,7 @@ export function InstallmentTable() {
                     </div>
                     <div className="print-doc-meta" aria-label="Statement dates">
                       <div>
-                        <span>Settlement Date</span>
+                        <span>Settlement Statement as on</span>
                         <strong>{settlementStr}</strong>
                       </div>
                     </div>
@@ -298,35 +298,16 @@ export function InstallmentTable() {
                       <h2>Client Details</h2>
                       <div className="print-field">
                         <span>Name</span>
-                        <strong>{displayName}</strong>
+                        <strong className="print-nowrap">{displayName}</strong>
                       </div>
                       <div className="print-field">
-                        <span>Mobile</span>
-                        <strong>{client.mobile_number || "-"}</strong>
-                      </div>
-                    </div>
-
-                    <div className="print-detail-panel">
-                      <h2>Agreement</h2>
-                      <div className="print-field">
-                        <span>Code</span>
-                        <strong>{client.agreement_code}</strong>
-                      </div>
-                      <div className="print-field">
-                        <span>Date</span>
+                        <span>Agreement Date</span>
                         <strong>{formatDate(client.agreement_date)}</strong>
                       </div>
-                    </div>
 
-                    <div className="print-detail-panel">
-                      <h2>Vehicle Details</h2>
                       <div className="print-field">
-                        <span>Vehicle</span>
+                        <span>Vehicle Reg No.</span>
                         <strong>{client.vehicle_no}</strong>
-                      </div>
-                      <div className="print-field">
-                        <span>RC Endorsed</span>
-                        <strong>{client.rc_endorsed ? "Yes" : "No"}</strong>
                       </div>
                     </div>
                   </div>
@@ -492,7 +473,7 @@ export function InstallmentTable() {
           </div>
 
           <div className="grid grid-cols-3 md:grid-cols-3 gap-4 print-settlement-grid">
-            
+
             <div>
               <div className="text-xs text-muted-foreground mb-1 print:text-black">Loan Amount</div>
               <div className="text-lg font-bold print:text-base">{formatCurrency(client.loan_amount)}</div>
@@ -578,12 +559,6 @@ export function InstallmentTable() {
               </div>
             </div>
           )}
-
-          <div className="mt-6 flex justify-between items-center text-xs text-muted-foreground print:text-black">
-            <div className="hidden print:block font-medium">
-              © FinTrack. Made by Lakshya Babel
-            </div>
-          </div>
         </div>
       )}
 
