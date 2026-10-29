@@ -1,7 +1,18 @@
-import { useMemo, useState, memo } from "react"
-import { Download, Plus, Printer, Trash2, CreditCard as Edit2, ChevronLeft, CircleCheck as CheckCircle2, CircleAlert as AlertCircle, Clock, BadgeCheck } from "lucide-react"
+import { Fragment, useMemo, useState, memo } from "react"
+import { Download, Plus, Printer, Trash2, CreditCard as Edit2, ChevronLeft, CircleCheck as CheckCircle2, CircleAlert as AlertCircle, Clock, BadgeCheck, CalendarDays } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   Table,
   TableBody,
@@ -30,6 +41,7 @@ import {
   formatDate,
   calcTotalPayable,
   calculateEarlySettlement,
+  calculateSettlementInterest,
   exportToCSV,
   formatAsDateInput,
 } from "@/lib/calculations"
@@ -40,6 +52,22 @@ import { TallyImport } from "@/components/TallyImport"
 import { getClientDisplayName } from "@/types/finance"
 import type { InstallmentRow } from "@/types/finance"
 import { useDebounce } from "@/hooks/use-debounce"
+
+interface InsuranceEntry {
+  id: string
+  paidDate: string
+  amount: number
+  chargeInterest: boolean
+  interestRate: number
+}
+
+interface InsuranceEntryDraft {
+  id: string
+  paidDate: string
+  amount: string
+  chargeInterest: boolean
+  interestRate: string
+}
 
 const RowStatus = memo(function RowStatus({ row }: { row: InstallmentRow }) {
   if (!row.received_date) {
@@ -108,17 +136,141 @@ export function InstallmentTable() {
   const [paymentModalOpen, setPaymentModalOpen] = useState(false)
   const [selectedInstNo, setSelectedInstNo] = useState(1)
   const [editMode, setEditMode] = useState(false)
+  const [settlementDialogOpen, setSettlementDialogOpen] = useState(false)
+  const [interestThroughDate, setInterestThroughDate] = useState("")
+  const [monthlyInterestRate, setMonthlyInterestRate] = useState(3)
+  const [extraPayment, setExtraPayment] = useState<{ date: string; amount: number } | null>(null)
+  const [insurancePaid, setInsurancePaid] = useState(false)
+  const [insuranceEntries, setInsuranceEntries] = useState<InsuranceEntry[]>([])
+  const [draftSettlementStr, setDraftSettlementStr] = useState("")
+  const [draftInterestThroughStr, setDraftInterestThroughStr] = useState("")
+  const [draftMonthlyInterestRate, setDraftMonthlyInterestRate] = useState("3")
+  const [draftPaymentDateStr, setDraftPaymentDateStr] = useState("")
+  const [draftPaymentAmount, setDraftPaymentAmount] = useState("")
+  const [draftInsurancePaid, setDraftInsurancePaid] = useState(false)
+  const [draftInsuranceEntries, setDraftInsuranceEntries] = useState<InsuranceEntryDraft[]>([])
+  const [settlementDateError, setSettlementDateError] = useState("")
   const [settlementStr, setSettlementStr] = useState(
     settlementDate ? format(parseISO(settlementDate), "dd/MM/yyyy") : format(new Date(), "dd/MM/yyyy")
   )
 
-  const handleSettlementChange = (val: string) => {
-    const formatted = formatAsDateInput(val)
-    setSettlementStr(formatted)
-    const parsed = parse(formatted, "dd/MM/yyyy", new Date())
-    if (isValid(parsed)) {
-      setSettlementDate(format(parsed, "yyyy-MM-dd"))
+  const openSettlementDialog = () => {
+    setDraftSettlementStr(settlementStr)
+    setDraftInterestThroughStr(
+      interestThroughDate ? format(parseISO(interestThroughDate), "dd/MM/yyyy") : ""
+    )
+    setDraftMonthlyInterestRate(String(monthlyInterestRate))
+    setDraftPaymentDateStr(
+      extraPayment ? format(parseISO(extraPayment.date), "dd/MM/yyyy") : ""
+    )
+    setDraftPaymentAmount(
+      extraPayment ? new Intl.NumberFormat("en-IN").format(extraPayment.amount) : ""
+    )
+    setDraftInsurancePaid(insurancePaid)
+    setDraftInsuranceEntries(insuranceEntries.map((entry) => ({
+      id: entry.id,
+      paidDate: format(parseISO(entry.paidDate), "dd/MM/yyyy"),
+      amount: new Intl.NumberFormat("en-IN").format(entry.amount),
+      chargeInterest: entry.chargeInterest,
+      interestRate: String(entry.interestRate),
+    })))
+    setSettlementDateError("")
+    setSettlementDialogOpen(true)
+  }
+
+  const parseDateInput = (value: string) => {
+    const parsed = parse(value, "dd/MM/yyyy", new Date())
+    return isValid(parsed) && format(parsed, "dd/MM/yyyy") === value ? parsed : null
+  }
+
+  const applySettlementDates = () => {
+    const settlement = parseDateInput(draftSettlementStr)
+    const through = draftInterestThroughStr.trim()
+      ? parseDateInput(draftInterestThroughStr)
+      : null
+    const paymentDate = draftPaymentDateStr.trim()
+      ? parseDateInput(draftPaymentDateStr)
+      : null
+    const paymentAmount = Number(draftPaymentAmount.replace(/,/g, ""))
+    const rate = Number(draftMonthlyInterestRate)
+    const hasPaymentDetails = !!draftPaymentDateStr.trim() || !!draftPaymentAmount.trim()
+    const parsedInsuranceEntries = draftInsuranceEntries.map((entry) => ({
+      id: entry.id,
+      date: parseDateInput(entry.paidDate),
+      amount: Number(entry.amount.replace(/,/g, "")),
+      chargeInterest: entry.chargeInterest,
+      interestRate: Number(entry.interestRate),
+    }))
+
+    if (!settlement) {
+      setSettlementDateError("Enter a valid settlement date (DD/MM/YYYY).")
+      return
     }
+    if (!draftMonthlyInterestRate.trim() || !Number.isFinite(rate) || rate < 0) {
+      setSettlementDateError("Enter a valid monthly interest rate (0 or greater).")
+      return
+    }
+    if (draftInterestThroughStr.trim() && !through) {
+      setSettlementDateError("Enter a valid interest end date (DD/MM/YYYY).")
+      return
+    }
+    if (through && through < settlement) {
+      setSettlementDateError("Interest end date must be on or after the settlement date.")
+      return
+    }
+    if (hasPaymentDetails && (!paymentDate || !Number.isFinite(paymentAmount) || paymentAmount <= 0)) {
+      setSettlementDateError("Enter both a valid payment date and a positive amount.")
+      return
+    }
+    if (hasPaymentDetails && (!through || !paymentDate || paymentDate <= settlement || paymentDate > through)) {
+      setSettlementDateError("The payment date must be after settlement and on or before the interest end date.")
+      return
+    }
+    if (draftInsurancePaid && parsedInsuranceEntries.length === 0) {
+      setSettlementDateError("Add at least one insurance payment or switch insurance off.")
+      return
+    }
+    if (draftInsurancePaid && parsedInsuranceEntries.some((entry) =>
+      !entry.date || !Number.isFinite(entry.amount) || entry.amount <= 0 ||
+      (entry.chargeInterest && (!Number.isFinite(entry.interestRate) || entry.interestRate < 0))
+    )) {
+      setSettlementDateError("Enter a valid date and positive amount for each insurance payment, and a valid rate where interest applies.")
+      return
+    }
+    if (draftInsurancePaid && parsedInsuranceEntries.some((entry) =>
+      entry.chargeInterest && (!through || !entry.date || entry.date > through)
+    )) {
+      setSettlementDateError("Set an interest-through date on or after each insurance payment that carries interest.")
+      return
+    }
+    if (draftInsurancePaid && through && parsedInsuranceEntries.some((entry) =>
+      !entry.date || entry.date > through
+    )) {
+      setSettlementDateError("Insurance payment dates must be on or before the interest-through date.")
+      return
+    }
+
+    const settlementIso = format(settlement, "yyyy-MM-dd")
+    setSettlementStr(format(settlement, "dd/MM/yyyy"))
+    setSettlementDate(settlementIso)
+    setInterestThroughDate(through ? format(through, "yyyy-MM-dd") : "")
+    setMonthlyInterestRate(rate)
+    setExtraPayment(
+      hasPaymentDetails && paymentDate
+        ? { date: format(paymentDate, "yyyy-MM-dd"), amount: paymentAmount }
+        : null
+    )
+    setInsurancePaid(draftInsurancePaid)
+    setInsuranceEntries(draftInsurancePaid
+      ? parsedInsuranceEntries.map((entry) => ({
+        id: entry.id,
+        paidDate: format(entry.date!, "yyyy-MM-dd"),
+        amount: entry.amount,
+        chargeInterest: entry.chargeInterest,
+        interestRate: entry.interestRate,
+      }))
+      : [])
+    setSettlementDialogOpen(false)
   }
 
   const client = useMemo(
@@ -177,7 +329,74 @@ export function InstallmentTable() {
     schedule,
     debouncedSettlementDate
   )
-  const settlementAmount = earlySettlement?.total ?? regularSettlementAmount
+  const receivedAtSettlement = clientPayments
+    .filter((payment) => payment.received_date <= debouncedSettlementDate)
+    .reduce((sum, payment) => sum + payment.received_amount, 0)
+  const settlementPrincipal = Math.max(0, totalPayable - receivedAtSettlement)
+  const interestPayments = extraPayment
+    ? [...clientPayments, {
+      received_date: extraPayment.date,
+      received_amount: extraPayment.amount,
+      source: "manual" as const,
+    }]
+    : clientPayments
+  const settlementInterest = interestThroughDate >= debouncedSettlementDate
+    ? calculateSettlementInterest(
+      settlementPrincipal,
+      interestPayments,
+      debouncedSettlementDate,
+      interestThroughDate,
+      monthlyInterestRate
+    )
+    : { periods: [], payments: [], outstandingBalance: settlementPrincipal }
+  const additionalInterest = settlementInterest.periods.reduce(
+    (sum, period) => sum + period.interest,
+    0
+  )
+  const manualPaymentApplied = settlementInterest.payments.find(
+    (payment) => payment.source === "manual"
+  )?.appliedAmount ?? 0
+  const settlementInterestTimeline = [
+    ...settlementInterest.periods.map((period, index) => ({
+      kind: "interest" as const,
+      sortDate: period.endDate,
+      period,
+      index,
+    })),
+    ...settlementInterest.payments.map((payment, index) => ({
+      kind: "payment" as const,
+      sortDate: payment.date,
+      payment,
+      index,
+    })),
+  ].sort((a, b) =>
+    a.sortDate.localeCompare(b.sortDate) ||
+    (a.kind === b.kind ? 0 : a.kind === "payment" ? -1 : 1)
+  )
+  const calculatedInsurance = insurancePaid
+    ? insuranceEntries.map((entry) => {
+      const periods = entry.chargeInterest && interestThroughDate > entry.paidDate
+        ? calculateSettlementInterest(
+          entry.amount,
+          [],
+          entry.paidDate,
+          interestThroughDate,
+          entry.interestRate
+        ).periods
+        : []
+      return {
+        ...entry,
+        interestPeriods: periods,
+        interestAmount: periods.reduce((sum, period) => sum + period.interest, 0),
+      }
+    })
+    : []
+  const insurancePrincipalTotal = calculatedInsurance.reduce((sum, entry) => sum + entry.amount, 0)
+  const insuranceInterestTotal = calculatedInsurance.reduce((sum, entry) => sum + entry.interestAmount, 0)
+  const settlementAmount = Math.max(
+    0,
+    (earlySettlement?.total ?? regularSettlementAmount) - manualPaymentApplied
+  ) + additionalInterest + insurancePrincipalTotal + insuranceInterestTotal
 
   const openPaymentModal = (instNo: number) => {
     setSelectedInstNo(instNo)
@@ -247,15 +466,208 @@ export function InstallmentTable() {
 
       {/* Settlement Date Input (hidden on print) */}
       <div className="px-4 md:px-6 py-3 bg-muted/30 border-b border-border flex flex-wrap items-center gap-2 md:gap-4 print:hidden">
-        <label className="text-sm font-medium">Settlement Date:</label>
-        <input
-          type="text"
-          value={settlementStr}
-          onChange={(e) => handleSettlementChange(e.target.value)}
-          placeholder="DD/MM/YYYY"
-          className="px-3 py-1.5 text-sm border border-input rounded-md bg-background w-32"
-        />
+        <span className="text-sm font-medium">Settlement Date:</span>
+        <Button variant="outline" size="sm" onClick={openSettlementDialog}>
+          <CalendarDays className="mr-2 size-4" />
+          {settlementStr}
+        </Button>
+        {interestThroughDate && (
+          <span className="text-xs text-muted-foreground">
+            Interest through {format(parseISO(interestThroughDate), "dd/MM/yyyy")}
+          </span>
+        )}
       </div>
+
+      <Dialog open={settlementDialogOpen} onOpenChange={setSettlementDialogOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Settlement dates</DialogTitle>
+            <DialogDescription>
+              Add an end date and monthly rate to calculate simple interest on the unpaid balance. Interest starts the day after settlement and is grouped by financial year.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-2">
+            <div className="grid gap-2">
+              <Label htmlFor="settlement-date">Settlement date</Label>
+              <Input
+                id="settlement-date"
+                value={draftSettlementStr}
+                onChange={(event) => setDraftSettlementStr(formatAsDateInput(event.target.value))}
+                placeholder="DD/MM/YYYY"
+                aria-invalid={!!settlementDateError}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="interest-through-date">Interest through (optional)</Label>
+                <Input
+                  id="interest-through-date"
+                  value={draftInterestThroughStr}
+                  onChange={(event) => setDraftInterestThroughStr(formatAsDateInput(event.target.value))}
+                  placeholder="DD/MM/YYYY"
+                  aria-invalid={!!settlementDateError}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="monthly-interest-rate">Interest rate (% per month)</Label>
+                <Input
+                  id="monthly-interest-rate"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={draftMonthlyInterestRate}
+                  onChange={(event) => setDraftMonthlyInterestRate(event.target.value)}
+                  placeholder="3"
+                  aria-invalid={!!settlementDateError}
+                />
+              </div>
+            </div>
+            <div className="grid gap-2 border-t border-border pt-4">
+              <div>
+                <Label htmlFor="post-settlement-payment-date">Payment after settlement (optional)</Label>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Enter a payment here only if it is not already in the ledger.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  id="post-settlement-payment-date"
+                  value={draftPaymentDateStr}
+                  onChange={(event) => setDraftPaymentDateStr(formatAsDateInput(event.target.value))}
+                  placeholder="Payment date"
+                  aria-label="Payment date (DD/MM/YYYY)"
+                  aria-invalid={!!settlementDateError}
+                />
+                <Input
+                  id="post-settlement-payment-amount"
+                  type="text"
+                  inputMode="numeric"
+                  value={draftPaymentAmount}
+                  onChange={(event) => {
+                    const digits = event.target.value.replace(/\D/g, "")
+                    setDraftPaymentAmount(digits ? new Intl.NumberFormat("en-IN").format(Number(digits)) : "")
+                  }}
+                  placeholder="Amount (₹)"
+                  aria-label="Payment amount in rupees"
+                  aria-invalid={!!settlementDateError}
+                />
+              </div>
+            </div>
+            <div className="grid gap-3 border-t border-border pt-4">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="financer-paid-insurance"
+                  checked={draftInsurancePaid}
+                  onCheckedChange={(checked) => setDraftInsurancePaid(checked === true)}
+                />
+                <Label htmlFor="financer-paid-insurance">Financer has paid insurance</Label>
+              </div>
+              {draftInsurancePaid && (
+                <div className="grid gap-3">
+                  {draftInsuranceEntries.map((entry, index) => (
+                    <div key={entry.id} className="grid gap-3 rounded-md border border-border p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-sm font-medium">Insurance payment {index + 1}</span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Remove insurance payment ${index + 1}`}
+                          title="Remove insurance payment"
+                          onClick={() => setDraftInsuranceEntries((entries) => entries.filter((item) => item.id !== entry.id))}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                          <Label htmlFor={`insurance-date-${entry.id}`}>Date paid</Label>
+                          <Input
+                            id={`insurance-date-${entry.id}`}
+                            value={entry.paidDate}
+                            onChange={(event) => setDraftInsuranceEntries((entries) => entries.map((item) => item.id === entry.id ? { ...item, paidDate: formatAsDateInput(event.target.value) } : item))}
+                            placeholder="DD/MM/YYYY"
+                            aria-invalid={!!settlementDateError}
+                          />
+                        </div>
+                        <div className="grid gap-2">
+                          <Label htmlFor={`insurance-amount-${entry.id}`}>Insurance amount (₹)</Label>
+                          <Input
+                            id={`insurance-amount-${entry.id}`}
+                            inputMode="numeric"
+                            value={entry.amount}
+                            onChange={(event) => {
+                              const digits = event.target.value.replace(/\D/g, "")
+                              const amount = digits ? new Intl.NumberFormat("en-IN").format(Number(digits)) : ""
+                              setDraftInsuranceEntries((entries) => entries.map((item) => item.id === entry.id ? { ...item, amount } : item))
+                            }}
+                            placeholder="0"
+                            aria-invalid={!!settlementDateError}
+                          />
+                        </div>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-[1fr_10rem] sm:items-center">
+                        <div className="flex items-center gap-2">
+                          <Checkbox
+                            id={`insurance-interest-${entry.id}`}
+                            checked={entry.chargeInterest}
+                            onCheckedChange={(checked) => setDraftInsuranceEntries((entries) => entries.map((item) => item.id === entry.id ? { ...item, chargeInterest: checked === true } : item))}
+                          />
+                          <Label htmlFor={`insurance-interest-${entry.id}`}>Charge interest on this amount</Label>
+                        </div>
+                        {entry.chargeInterest && (
+                          <div className="grid gap-2">
+                            <Label htmlFor={`insurance-rate-${entry.id}`}>Rate (% per month)</Label>
+                            <Input
+                              id={`insurance-rate-${entry.id}`}
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={entry.interestRate}
+                              onChange={(event) => setDraftInsuranceEntries((entries) => entries.map((item) => item.id === entry.id ? { ...item, interestRate: event.target.value } : item))}
+                              aria-invalid={!!settlementDateError}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="justify-self-start"
+                    onClick={() => setDraftInsuranceEntries((entries) => [...entries, {
+                      id: crypto.randomUUID(),
+                      paidDate: "",
+                      amount: "",
+                      chargeInterest: false,
+                      interestRate: "3",
+                    }])}
+                  >
+                    <Plus className="mr-2 size-4" />
+                    Add insurance payment
+                  </Button>
+                </div>
+              )}
+            </div>
+            {settlementDateError && (
+              <p className="text-sm text-destructive" role="alert">{settlementDateError}</p>
+            )}
+            {draftSettlementStr && draftInterestThroughStr && draftMonthlyInterestRate && (
+              <p className="text-xs text-muted-foreground">
+                Rate: {draftMonthlyInterestRate}% per month. Interest is not compounded.
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSettlementDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={applySettlementDates}>Apply dates</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Summary strip (hidden on print — will show in settlement summary) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-border border-b border-border print:hidden">
@@ -526,13 +938,42 @@ export function InstallmentTable() {
               <tr className="print-ledger-subtotal-row">
                 <td className="print-ledger-sign"></td>
                 <td className="print-ledger-label">Installment Balance Outstanding</td>
-                <td className="print-ledger-value">{formatCurrency(Math.max(0, totalPending))}</td>
+                <td className="print-ledger-value">{formatCurrency(Math.max(0, totalPending - manualPaymentApplied))}</td>
               </tr>
+              {calculatedInsurance.map((entry) => (
+                <Fragment key={entry.id}>
+                  <tr>
+                    <td className="print-ledger-sign">+</td>
+                    <td className="print-ledger-label">
+                      Insurance paid by financer on {format(parseISO(entry.paidDate), "dd/MM/yyyy")}
+                    </td>
+                    <td className="print-ledger-value">{formatCurrency(entry.amount)}</td>
+                  </tr>
+                  {entry.interestPeriods.map((period) => (
+                    <tr key={`${entry.id}-${period.startDate}-${period.endDate}`}>
+                      <td className="print-ledger-sign">+</td>
+                      <td className="print-ledger-label">
+                        Insurance interest from {format(parseISO(period.startDate), "dd/MM/yyyy")} to {format(parseISO(period.endDate), "dd/MM/yyyy")}
+                      </td>
+                      <td className="print-ledger-value">{formatCurrency(period.interest)}</td>
+                    </tr>
+                  ))}
+                </Fragment>
+              ))}
               {totalPenalty > 0 && (
                 <tr>
                   <td className="print-ledger-sign"></td>
                   <td className="print-ledger-label">AFC Due</td>
                   <td className="print-ledger-value">{formatCurrency(totalPenalty)}</td>
+                </tr>
+              )}
+              {additionalInterest > 0 && (
+                <tr>
+                  <td className="print-ledger-sign"></td>
+                  <td className="print-ledger-label">
+                    Post-settlement interest ({monthlyInterestRate}% monthly, through {format(parseISO(interestThroughDate), "dd/MM/yyyy")})
+                  </td>
+                  <td className="print-ledger-value">{formatCurrency(additionalInterest)}</td>
                 </tr>
               )}
               <tr className="print-ledger-total-row">
@@ -542,6 +983,71 @@ export function InstallmentTable() {
               </tr>
             </tbody>
           </table>
+
+          {interestThroughDate && settlementInterest.periods.length > 0 && (
+            <section className="mt-4 border-t border-border pt-3 print:border-black">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="text-sm font-bold">POST-SETTLEMENT INTEREST</h4>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground print:text-black">
+                Opening balance {formatCurrency(settlementPrincipal)} from {format(parseISO(debouncedSettlementDate), "dd/MM/yyyy")} through {format(parseISO(interestThroughDate), "dd/MM/yyyy")}
+              </p>
+              <div className="mt-2 divide-y divide-border print:divide-black">
+                {settlementInterestTimeline.map((entry) => entry.kind === "interest" ? (
+                  <div key={`interest-${entry.period.startDate}-${entry.period.endDate}`} className="flex justify-between gap-4 py-1.5 text-sm">
+                    <span>
+                      Additional Hire Charges from {format(parseISO(entry.period.startDate), "dd/MM/yyyy")} to {format(parseISO(entry.period.endDate), "dd/MM/yyyy")}
+                    </span>
+                    <span className="font-medium">{formatCurrency(entry.period.interest)}</span>
+                  </div>
+                ) : (
+                  <div key={`payment-${entry.payment.date}-${entry.index}`} className="flex w-full items-center justify-between gap-2 whitespace-nowrap py-2 text-xs font-bold sm:text-sm">
+                    <span className="min-w-0 whitespace-nowrap text-left">
+                      (Less) Amount Received on {format(parseISO(entry.payment.date), "dd/MM/yyyy")}
+                    </span>
+                    <span className="shrink-0 text-right tabular-nums">-{formatCurrency(entry.payment.appliedAmount)}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-2 flex justify-between gap-4 border-t border-border pt-2 text-sm font-bold print:border-black">
+                <span>Additional interest</span>
+                <span>{formatCurrency(additionalInterest)}</span>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground print:text-black">
+                Closing principal balance {formatCurrency(settlementInterest.outstandingBalance)}
+              </p>
+            </section>
+          )}
+
+          {calculatedInsurance.length > 0 && (
+            <section className="mt-4 border-t border-border pt-3 print:hidden">
+              <h4 className="text-sm font-bold">INSURANCE PAID BY FINANCER</h4>
+              <div className="mt-2 divide-y divide-border">
+                {calculatedInsurance.map((entry) => (
+                  <Fragment key={entry.id}>
+                    <div className="flex justify-between gap-4 py-1.5 text-sm">
+                      <span>(Add) Insurance paid on {format(parseISO(entry.paidDate), "dd/MM/yyyy")}</span>
+                      <span className="font-medium">{formatCurrency(entry.amount)}</span>
+                    </div>
+                    {entry.interestPeriods.map((period) => (
+                      <div key={`${entry.id}-${period.startDate}-${period.endDate}`} className="flex justify-between gap-4 py-1.5 text-sm text-muted-foreground">
+                        <span>
+                          Insurance interest from {format(parseISO(period.startDate), "dd/MM/yyyy")} to {format(parseISO(period.endDate), "dd/MM/yyyy")}
+                        </span>
+                        <span className="font-medium">{formatCurrency(period.interest)}</span>
+                      </div>
+                    ))}
+                  </Fragment>
+                ))}
+              </div>
+              {insuranceInterestTotal > 0 && (
+                <div className="mt-2 flex justify-between gap-4 border-t border-border pt-2 text-sm font-bold">
+                  <span>Total insurance interest</span>
+                  <span>{formatCurrency(insuranceInterestTotal)}</span>
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Early settlement breakup (screen + print) */}
           {earlySettlement && (

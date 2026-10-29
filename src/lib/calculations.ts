@@ -124,6 +124,106 @@ export function calculateBalance(
   return Math.max(0, previousBalance - receivedAmount)
 }
 
+export interface SettlementInterestPeriod {
+  startDate: string
+  endDate: string
+  interest: number
+}
+
+export interface SettlementInterestPayment {
+  date: string
+  amount: number
+  appliedAmount: number
+  balanceBefore: number
+  balanceAfter: number
+  source?: "manual"
+}
+
+function dayCount360(dateStr: string): number {
+  const [year, month, day] = dateStr.split("-").map(Number)
+  return 360 * year + 30 * month + Math.min(day, 30)
+}
+
+function shiftIsoDate(dateStr: string, days: number): string {
+  const date = new Date(`${dateStr}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+/** Simple monthly interest, accrued on a 30E/360 basis and split by financial year. */
+export function calculateSettlementInterest(
+  principal: number,
+  payments: Array<Pick<Payment, "received_date" | "received_amount"> & { source?: "manual" }>,
+  settlementDate: string,
+  throughDate: string,
+  monthlyRatePercent = 3
+): {
+  periods: SettlementInterestPeriod[]
+  payments: SettlementInterestPayment[]
+  outstandingBalance: number
+} {
+  if (throughDate <= settlementDate || principal <= 0) {
+    return { periods: [], payments: [], outstandingBalance: Math.max(0, principal) }
+  }
+
+  const postSettlementPayments = payments
+    .filter((payment) => payment.received_date > settlementDate && payment.received_date <= throughDate)
+    .sort((a, b) => a.received_date.localeCompare(b.received_date))
+
+  let balance = principal
+  let cursor = settlementDate
+  let year = Number(settlementDate.slice(0, 4))
+  if (`${year}-03-31` <= settlementDate) year += 1
+  const periods: SettlementInterestPeriod[] = []
+  const paymentAdjustments: SettlementInterestPayment[] = []
+  let paymentIndex = 0
+
+  while (cursor < throughDate) {
+    const financialYearEnd = `${year}-03-31`
+    const periodEnd = financialYearEnd < throughDate ? financialYearEnd : throughDate
+    const blockStart = cursor
+    let accrued = 0
+
+    while (
+      paymentIndex < postSettlementPayments.length &&
+      postSettlementPayments[paymentIndex].received_date <= periodEnd
+    ) {
+      const payment = postSettlementPayments[paymentIndex]
+      const dayBeforePayment = shiftIsoDate(payment.received_date, -1)
+      if (dayBeforePayment > cursor) {
+        accrued += balance * (monthlyRatePercent / 100) / 30 * (dayCount360(dayBeforePayment) - dayCount360(cursor))
+      }
+      const balanceBefore = balance
+      const appliedAmount = Math.min(balance, payment.received_amount)
+      balance = Math.max(0, balance - payment.received_amount)
+      paymentAdjustments.push({
+        date: payment.received_date,
+        amount: payment.received_amount,
+        appliedAmount,
+        balanceBefore,
+        balanceAfter: balance,
+        ...(payment.source === "manual" ? { source: "manual" as const } : {}),
+      })
+      cursor = dayBeforePayment
+      paymentIndex += 1
+    }
+
+    if (periodEnd > cursor) {
+      accrued += balance * (monthlyRatePercent / 100) / 30 * (dayCount360(periodEnd) - dayCount360(cursor))
+    }
+
+    periods.push({
+      startDate: shiftIsoDate(blockStart, 1),
+      endDate: periodEnd,
+      interest: Math.round(accrued),
+    })
+    cursor = periodEnd
+    if (periodEnd === financialYearEnd) year += 1
+  }
+
+  return { periods, payments: paymentAdjustments, outstandingBalance: balance }
+}
+
 /**
  * Generate the full installment schedule rows from client + payments.
  *
